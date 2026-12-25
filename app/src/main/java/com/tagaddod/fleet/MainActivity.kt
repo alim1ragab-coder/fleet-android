@@ -1,0 +1,59 @@
+package com.tagaddod.fleet
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import com.tagaddod.fleet.data.Store
+import com.tagaddod.fleet.ui.FleetTheme
+import com.tagaddod.fleet.ui.HomeScreen
+import com.tagaddod.fleet.ui.LoginScreen
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val store = Store.get(this)
+        setContent {
+            FleetTheme {
+                var signedIn by remember { mutableStateOf(store.token != null) }
+                val askPermissions = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { }
+
+                LaunchedEffect(Unit) {
+                    val wanted = mutableListOf<String>()
+                    if (!granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                        wanted += Manifest.permission.ACCESS_FINE_LOCATION
+                        wanted += Manifest.permission.ACCESS_COARSE_LOCATION
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        !granted(Manifest.permission.POST_NOTIFICATIONS)
+                    ) {
+                        wanted += Manifest.permission.POST_NOTIFICATIONS
+                    }
+                    if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
+                }
+
+                if (signedIn) {
+                    HomeScreen(store = store, onSignedOut = { signedIn = false })
+                } else {
+                    LoginScreen(onSignedIn = { signedIn = true })
+                }
+            }
+        }
+    }
+
+    private fun granted(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+}
