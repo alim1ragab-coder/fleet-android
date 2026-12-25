@@ -3,6 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// One build number for every APK, so build N+1 installs over build N.
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+// The upload keystore is never in the repo: CI decodes it from a secret into a temp
+// file and points KEYSTORE_PATH at it. Without it the build falls back to the debug key.
+val keyStorePath = System.getenv("KEYSTORE_PATH")
+val keyStoreFile = if (keyStorePath != null) file(keyStorePath) else null
+val useUploadKey = keyStoreFile != null && keyStoreFile.exists()
+
 android {
     namespace = "com.tagaddod.fleet"
     compileSdk = 34
@@ -11,13 +20,28 @@ android {
         applicationId = "com.tagaddod.fleet"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
+    }
+
+    signingConfigs {
+        if (useUploadKey) {
+            create("upload") {
+                storeFile = keyStoreFile
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS") ?: "fleet"
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (useUploadKey) signingConfig = signingConfigs.getByName("upload")
+        }
         release {
             isMinifyEnabled = false
+            if (useUploadKey) signingConfig = signingConfigs.getByName("upload")
         }
     }
 
