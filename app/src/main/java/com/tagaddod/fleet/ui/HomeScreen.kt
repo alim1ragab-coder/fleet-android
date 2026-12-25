@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,11 +18,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,12 +41,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tagaddod.fleet.R
 import com.tagaddod.fleet.data.Api
 import com.tagaddod.fleet.data.HomeState
 import com.tagaddod.fleet.data.Store
@@ -58,6 +66,27 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val Ink = Color(0xFF1E171A)
+private val Wine = Color(0xFF6B102E)
+private val WineDeep = Color(0xFF3A112D)
+private val Paper = Color(0xFFFBF8F4)
+private val Line = Color(0xFFE2D8CD)
+private val Muted = Color(0xFF4A433E)
+private val Amber = Color(0xFFFFC233)
+
+private data class Service(val title: String, val subtitle: String, val art: Color)
+
+private val SERVICES = listOf(
+    Service("تحليل العينات", "حساب الجودة والخصم", Color(0xFFF6E7EA)),
+    Service("تقفيل اليوم", "الفاتورة والكمية", Color(0xFFFBE9E7)),
+    Service("البسكول والكارتات", "الميزان وإيصالات الطريق", Color(0xFFFDF2DC)),
+    Service("بدل السفر", "الرحلات والمحافظات", Color(0xFFE4EDF9)),
+    Service("مواقع العملاء", "دليل خرائط GPS", Color(0xFFDFF1EE)),
+    Service("يوم عمل إضافي", "تسجيل ومراجعة", Color(0xFFFDF2DC)),
+    Service("السجلات", "سجل الرحلات الشهري", Color(0xFFE7E8F6)),
+    Service("تسوية العهدة", "المصروفات والإكراميات", Color(0xFFF3E7F4))
+)
+
 @Composable
 fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
     val context = LocalContext.current
@@ -66,6 +95,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
     var state by remember { mutableStateOf<HomeState?>(null) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    var soon by remember { mutableStateOf<String?>(null) }
     var tracking by remember { mutableStateOf(store.trackingOn) }
     var reminderOn by remember { mutableStateOf(store.reminderEnabled) }
     var reminderHour by remember { mutableStateOf(store.reminderHour) }
@@ -102,246 +132,384 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(Paper)
             .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Maroon)
-                .padding(horizontal = 18.dp, vertical = 20.dp)
-        ) {
-            Column {
-                Text(
-                    "مشغلي الحركة",
-                    color = Color.White.copy(alpha = 0.75f),
-                    fontSize = 12.sp
-                )
-                Text(
-                    state?.name?.takeIf { it.isNotBlank() } ?: store.name.ifBlank { "مندوب" },
-                    color = Color.White,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    if (state?.isAdmin == true) "مشرف" else "مندوب",
-                    color = Color.White.copy(alpha = 0.8f),
-                    fontSize = 12.sp
-                )
+        Spacer(Modifier.height(10.dp))
+        Hero(state = state, fallbackName = store.name, onSoon = { soon = it })
+
+        if (loading && state == null) {
+            Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = Wine)
+            }
+        }
+        if (error != null) {
+            Spacer(Modifier.height(8.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFF6E4E9))) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(error ?: "", color = WineDeep, fontSize = 12.sp)
+                    TextButton(onClick = { pull() }) { Text("جرّب تاني") }
+                }
             }
         }
 
-        Column(modifier = Modifier.padding(16.dp)) {
-            if (loading && state == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp),
-                    contentAlignment = Alignment.Center
-                ) { CircularProgressIndicator(color = Maroon) }
-            }
-
-            if (error != null) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(error ?: "", color = MaroonDark, fontSize = 13.sp)
-                        TextButton(onClick = { pull() }) { Text("جرّب تاني") }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-
-            val shown = state
-            if (shown != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiCard(
-                        "رحلاتي",
-                        shown.tripCount.toString(),
-                        "بدل ${HomeState.fmt(shown.allowanceTotal)} ج.م",
-                        Modifier.weight(1f)
-                    )
-                    KpiCard(
-                        "إضافي معلق",
-                        shown.pendingExtra.toString(),
-                        "مستني موافقة",
-                        Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    KpiCard(
-                        if (shown.isAdmin) "رحلات الشهر" else "أيام الشهر",
-                        shown.monthTrips.toString(),
-                        "بدل ${HomeState.fmt(shown.monthAllowance)} ج.م",
-                        Modifier.weight(1f)
-                    )
-                    KpiCard(
-                        if (shown.isAdmin) "مناديب" else "آخر تحديث",
-                        if (shown.isAdmin) shown.activeReps.toString() else clock(lastSync),
-                        if (shown.isAdmin) "أماكن ${shown.locations}" else "من السيرفر",
-                        Modifier.weight(1f)
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-            }
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("التتبع في الخلفية", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(
-                                if (tracking) "شغال — بيبعت مكانك كل $interval دقيقة"
-                                else "مقفول — مش بيبعت مكان",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = tracking,
-                            onCheckedChange = { on ->
-                                tracking = on
-                                store.trackingOn = on
-                                if (on) LocationService.start(context) else LocationService.stop(context)
-                            }
-                        )
-                    }
-                    if (tracking) {
-                        Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (minutes in listOf(5, 10, 15, 30)) {
-                                val selected = interval == minutes
-                                if (selected) {
-                                    Button(onClick = { }) { Text("$minutes د", fontSize = 12.sp) }
-                                } else {
-                                    OutlinedButton(onClick = {
-                                        interval = minutes
-                                        store.intervalMinutes = minutes
-                                        if (store.trackingOn) LocationService.start(context)
-                                    }) { Text("$minutes د", fontSize = 12.sp) }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "آخر تحديث: ${if (lastSync > 0) clock(lastSync) else "—"}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("تذكير يومي", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            Text(
-                                "إشعار الساعة ${two(reminderHour)}:${two(reminderMinute)}",
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(
-                            checked = reminderOn,
-                            onCheckedChange = { on ->
-                                reminderOn = on
-                                store.reminderEnabled = on
-                                ReminderScheduler.schedule(context)
-                            }
-                        )
-                    }
-                    TextButton(onClick = {
-                        TimePickerDialog(
-                            context,
-                            { _, hour, minute ->
-                                reminderHour = hour
-                                reminderMinute = minute
-                                store.reminderHour = hour
-                                store.reminderMinute = minute
-                                ReminderScheduler.schedule(context)
-                            },
-                            reminderHour,
-                            reminderMinute,
-                            true
-                        ).show()
-                    }) { Text("غيّر وقت التذكير") }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text("صلاحيات لازم تتظبط مرة واحدة", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text(
-                        "الموقع «دايم» عشان التتبع يشتغل والشاشة مقفولة، واستثناء من توفير البطارية.",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:" + context.packageName)
-                                )
-                            )
-                        }) { Text("إعدادات الموقع", fontSize = 12.sp) }
-                        OutlinedButton(onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                        Uri.parse("package:" + context.packageName)
-                                    )
-                                )
-                            }
-                        }) { Text("توفير البطارية", fontSize = 12.sp) }
-                    }
-                }
-            }
-
+        if (state?.isAdmin == true) {
             Spacer(Modifier.height(16.dp))
+            SectionHeader("أدوات المشرف", "تحكم ومتابعة فورية")
+            Spacer(Modifier.height(8.dp))
+            WideTile(
+                title = "تحرك السيارات (جروب الواتساب)",
+                subtitle = "تجهيز، حفظ ومنع تكرار خطوط سير السيارات والسائقين",
+                background = Color(0xFFE8F8EF),
+                border = Color(0xFF7BD8AF),
+                onClick = { soon = "تحرك السيارات" }
+            )
+            Spacer(Modifier.height(8.dp))
+            WideTile(
+                title = "تحليلات المناديب",
+                subtitle = "كل تحليل عمله المندوب، مشارك أو مش مشارك، خلال فترة تختارها",
+                background = Color(0xFFFDF2F6),
+                border = Color(0xFFE7A9BE),
+                onClick = { soon = "تحليلات المناديب" }
+            )
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { pull() }, modifier = Modifier.weight(1f)) {
-                    Text(if (loading) "بيحدّث…" else "تحديث")
+        Spacer(Modifier.height(16.dp))
+        SectionHeader("خدماتنا", "اختر الخدمة المطلوبة")
+        Spacer(Modifier.height(8.dp))
+        SERVICES.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { service ->
+                    ServiceTile(
+                        service = service,
+                        modifier = Modifier.weight(1f),
+                        badge = if (service.title == "السجلات" && state?.isAdmin == true) state?.pendingExtra ?: 0 else 0,
+                        onClick = { soon = service.title }
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        Spacer(Modifier.height(8.dp))
+        DeviceCard(
+            tracking = tracking,
+            interval = interval,
+            reminderOn = reminderOn,
+            reminderHour = reminderHour,
+            reminderMinute = reminderMinute,
+            lastSync = lastSync,
+            onTracking = { on ->
+                tracking = on
+                store.trackingOn = on
+                if (on) LocationService.start(context) else LocationService.stop(context)
+            },
+            onInterval = { minutes ->
+                interval = minutes
+                store.intervalMinutes = minutes
+                if (store.trackingOn) LocationService.start(context)
+            },
+            onReminder = { on ->
+                reminderOn = on
+                store.reminderEnabled = on
+                ReminderScheduler.schedule(context)
+            },
+            onPickTime = {
+                TimePickerDialog(
+                    context,
+                    { _, hour, minute ->
+                        reminderHour = hour
+                        reminderMinute = minute
+                        store.reminderHour = hour
+                        store.reminderMinute = minute
+                        ReminderScheduler.schedule(context)
+                    },
+                    reminderHour,
+                    reminderMinute,
+                    true
+                ).show()
+            },
+            onRefresh = { pull() },
+            loading = loading,
+            onSignOut = {
+                LocationService.stop(context)
+                store.clearSession()
+                onSignedOut()
+            }
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+
+    val soonTitle = soon
+    if (soonTitle != null) {
+        AlertDialog(
+            onDismissRequest = { soon = null },
+            title = { Text("قريب") },
+            text = { Text("شاشة «$soonTitle» لسه بتتبني. النسخة الجاية هتفتحها من هنا.", textAlign = TextAlign.Start) },
+            confirmButton = { TextButton(onClick = { soon = null }) { Text("تمام") } }
+        )
+    }
+}
+
+@Composable
+private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(330.dp)
+            .clip(RoundedCornerShape(26.dp))
+    ) {
+        Image(
+            painter = painterResource(R.drawable.hero_home),
+            contentDescription = "أسطول تاجادود",
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Crop
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color(0x22162146),
+                        0.45f to Color(0xCC3A112D),
+                        1.0f to WineDeep
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+        ) {
+            Text(
+                "TAGADDOD · DELTA FLEET",
+                color = Amber,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.6.sp
+            )
+            Text(
+                "بوابة مشغلي الحركة والمناديب",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                greeting(state, fallbackName),
+                color = Color.White,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold,
+                lineHeight = 28.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "إدارة متكاملة لتحليل العينات، تقفيل اليوم، العهدة والبسكول، بدل السفر ومواقع العملاء.",
+                color = Color.White.copy(alpha = 0.85f),
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { onSoon("تحليل العينات") },
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Ink),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("تحليل عينة زيت", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 OutlinedButton(
-                    onClick = {
-                        LocationService.stop(context)
-                        store.clearSession()
-                        onSignedOut()
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text("خروج") }
+                    onClick = { onSoon("تقفيل اليوم") },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    modifier = Modifier.background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp))
+                ) {
+                    Text("تقفيل اليوم", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
-            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+private fun greeting(state: HomeState?, fallbackName: String): String {
+    val name = state?.name?.takeIf { it.isNotBlank() } ?: fallbackName
+    val first = name.trim().split(" ").firstOrNull().orEmpty()
+    return if (first.isNotBlank()) "أهلاً بك، $first" else "أهلاً بك"
+}
+
+@Composable
+private fun SectionHeader(title: String, hint: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(title, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Ink, modifier = Modifier.weight(1f))
+        Text(hint, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Muted)
+    }
+}
+
+@Composable
+private fun WideTile(
+    title: String,
+    subtitle: String,
+    background: Color,
+    border: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, border),
+        colors = CardDefaults.cardColors(containerColor = background),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 11.sp, color = Muted, lineHeight = 16.sp)
         }
     }
 }
 
 @Composable
-private fun KpiCard(label: String, value: String, sub: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Maroon)
-            Text(sub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun ServiceTile(service: Service, badge: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Line),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = modifier
+    ) {
+        Column(Modifier.padding(9.dp)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(58.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(service.art),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    service.title.take(1),
+                    color = Wine,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(service.title, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Wine, maxLines = 1)
+            Text(
+                if (badge > 0) "$badge بانتظار المراجعة" else service.subtitle,
+                fontSize = 10.sp,
+                color = Muted,
+                maxLines = 2,
+                lineHeight = 13.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeviceCard(
+    tracking: Boolean,
+    interval: Int,
+    reminderOn: Boolean,
+    reminderHour: Int,
+    reminderMinute: Int,
+    lastSync: Long,
+    onTracking: (Boolean) -> Unit,
+    onInterval: (Int) -> Unit,
+    onReminder: (Boolean) -> Unit,
+    onPickTime: () -> Unit,
+    onRefresh: () -> Unit,
+    loading: Boolean,
+    onSignOut: () -> Unit
+) {
+    val context = LocalContext.current
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, Line),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("التتبع في الخلفية", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink)
+                    Text(
+                        if (tracking) "شغال — بيبعت مكانك كل $interval دقيقة" else "مقفول — مش بيبعت مكان",
+                        fontSize = 11.sp,
+                        color = Muted
+                    )
+                }
+                Switch(checked = tracking, onCheckedChange = onTracking)
+            }
+            if (tracking) {
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (minutes in listOf(5, 10, 15, 30)) {
+                        if (minutes == interval) {
+                            Button(onClick = { }, shape = RoundedCornerShape(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("$minutes د", fontSize = 11.sp)
+                            }
+                        } else {
+                            OutlinedButton(onClick = { onInterval(minutes) }, shape = RoundedCornerShape(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                                Text("$minutes د", fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("تذكير يومي", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Ink)
+                    Text("إشعار الساعة ${two(reminderHour)}:${two(reminderMinute)}", fontSize = 11.sp, color = Muted)
+                }
+                Switch(checked = reminderOn, onCheckedChange = onReminder)
+            }
+            TextButton(onClick = onPickTime) { Text("غيّر وقت التذكير", fontSize = 12.sp) }
+            Text(
+                "آخر تحديث: ${if (lastSync > 0) clock(lastSync) else "—"}",
+                fontSize = 11.sp,
+                color = Muted
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("إعدادات الموقع", fontSize = 11.sp) }
+                OutlinedButton(
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                    Uri.parse("package:" + context.packageName)
+                                )
+                            )
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("توفير البطارية", fontSize = 11.sp) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onRefresh, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                    Text(if (loading) "بيحدّث…" else "تحديث", fontSize = 13.sp)
+                }
+                OutlinedButton(onClick = onSignOut, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)) {
+                    Text("خروج", fontSize = 13.sp)
+                }
+            }
         }
     }
 }
