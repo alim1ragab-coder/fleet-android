@@ -40,13 +40,16 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Print the signing certificate and version
+      - name: Check the signing certificate and version
         run: |
           set -e
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs "$APK" | head -8
+          CERTS=$("$BT/apksigner" verify --print-certs "$APK")
+          echo "$CERTS" | head -4
           "$BT/aapt2" dump badging "$APK" | head -1
+          echo "$CERTS" | grep -qi '8133da038999aab36b55c83b738cde64d66bcf226befbdf6407400a0c8f4cbf7' \
+            || { echo "::error::this APK is not signed with the fleet upload key, so it will not install over the last one"; exit 1; }
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
