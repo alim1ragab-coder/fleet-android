@@ -1,0 +1,74 @@
+name: extract-payload
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is there a payload to unpack?
+        id: check
+        run: |
+          if [ -f payload.tar.gz ]; then echo "found=yes" >> "$GITHUB_OUTPUT"; else echo "found=no" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Unpack into the repository
+        if: steps.check.outputs.found == 'yes'
+        run: |
+          set -e
+          tar xzf payload.tar.gz -C .
+          rm -f payload.tar.gz
+          git config user.name "bootstrap"
+          git config user.email "bootstrap@users.noreply.github.com"
+          git add -A
+          git commit -m "home: the eight service tiles now carry the web artwork"
+          if git push origin HEAD:main; then echo "PUSH OK"; else echo "PUSH FAILED"; fi
+
+      - name: Set up JDK 17
+        if: steps.check.outputs.found == 'yes'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        if: steps.check.outputs.found == 'yes'
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Restore the upload keystore
+        if: steps.check.outputs.found == 'yes'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fleet-upload.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/fleet-upload.jks" >> "$GITHUB_ENV"
+
+      - name: Build and check the APK
+        if: steps.check.outputs.found == 'yes'
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$APK" | head -4
+          "$BT/aapt2" dump badging "$APK" | head -1
+
+      - name: Upload APK
+        if: steps.check.outputs.found == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fleet-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
