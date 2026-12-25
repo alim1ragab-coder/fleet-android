@@ -74,17 +74,17 @@ private val Line = Color(0xFFE2D8CD)
 private val Muted = Color(0xFF4A433E)
 private val Amber = Color(0xFFFFC233)
 
-private data class Service(val title: String, val subtitle: String, val art: Color)
+private data class Service(val title: String, val subtitle: String, val art: Int)
 
 private val SERVICES = listOf(
-    Service("تحليل العينات", "حساب الجودة والخصم", Color(0xFFF6E7EA)),
-    Service("تقفيل اليوم", "الفاتورة والكمية", Color(0xFFFBE9E7)),
-    Service("البسكول والكارتات", "الميزان وإيصالات الطريق", Color(0xFFFDF2DC)),
-    Service("بدل السفر", "الرحلات والمحافظات", Color(0xFFE4EDF9)),
-    Service("مواقع العملاء", "دليل خرائط GPS", Color(0xFFDFF1EE)),
-    Service("يوم عمل إضافي", "تسجيل ومراجعة", Color(0xFFFDF2DC)),
-    Service("السجلات", "سجل الرحلات الشهري", Color(0xFFE7E8F6)),
-    Service("تسوية العهدة", "المصروفات والإكراميات", Color(0xFFF3E7F4))
+    Service("تحليل العينات", "حساب الجودة والخصم", R.drawable.tile_oil_analysis),
+    Service("تقفيل اليوم", "الفاتورة والكمية", R.drawable.tile_daily_closing),
+    Service("البسكول والكارتات", "الميزان وإيصالات الطريق", R.drawable.tile_bascule_tolls),
+    Service("بدل السفر", "الرحلات والمحافظات", R.drawable.tile_travel_trips),
+    Service("مواقع العملاء", "دليل خرائط GPS", R.drawable.tile_client_gps),
+    Service("يوم عمل إضافي", "تسجيل ومراجعة", R.drawable.tile_extra_day),
+    Service("السجلات", "سجل الرحلات الشهري", R.drawable.tile_records),
+    Service("تسوية العهدة", "المصروفات والإكراميات", R.drawable.tile_cash_settlement)
 )
 
 @Composable
@@ -384,21 +384,16 @@ private fun ServiceTile(service: Service, badge: Int, modifier: Modifier = Modif
         modifier = modifier
     ) {
         Column(Modifier.padding(9.dp)) {
-            Box(
+            Image(
+                painter = painterResource(service.art),
+                contentDescription = service.title,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(58.dp)
+                    .height(62.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(service.art),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    service.title.take(1),
-                    color = Wine,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black
-                )
-            }
+                    .background(Paper)
+            )
             Spacer(Modifier.height(6.dp))
             Text(service.title, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Wine, maxLines = 1)
             Text(
