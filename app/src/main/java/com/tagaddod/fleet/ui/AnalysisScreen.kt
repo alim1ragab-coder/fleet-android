@@ -21,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -255,6 +256,27 @@ fun AnalysisScreen(store: Store, onBack: () -> Unit) {
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(18.dp))
             } else {
                 Text("حفظ التحليل", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (result != null) {
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    ShareCard.share(
+                        context = context,
+                        clientName = clientName.ifBlank { "عميل بدون اسم" },
+                        vehicleType = vehicleType,
+                        date = todayIso(),
+                        waterPct = result.waterPct,
+                        sedimentPct = result.sedimentPct,
+                        acidPct = result.acidPct,
+                        deduction = result.deduction
+                    )
+                },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().height(46.dp)
+            ) {
+                Text("مشاركة صورة التحليل", fontSize = 14.sp)
             }
         }
         Spacer(Modifier.height(24.dp))
