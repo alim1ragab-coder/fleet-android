@@ -58,6 +58,11 @@ class Store(context: Context) {
         get() = sp.getLong(KEY_SYNC_AT, 0L)
         set(value) = sp.edit().putLong(KEY_SYNC_AT, value).apply()
 
+    /** Client names cached from the last pull, so the picker works with no network. */
+    var clientsJson: String
+        get() = sp.getString(KEY_CLIENTS, "[]") ?: "[]"
+        set(value) = sp.edit().putString(KEY_CLIENTS, value).apply()
+
     fun clearSession() {
         sp.edit().remove(KEY_TOKEN).remove(KEY_NAME).remove(KEY_ROLE).apply()
     }
@@ -75,6 +80,7 @@ class Store(context: Context) {
         private const val KEY_SUMMARY = "summary"
         private const val KEY_SUB = "sub"
         private const val KEY_SYNC_AT = "sync_at"
+        private const val KEY_CLIENTS = "clients"
 
         fun get(context: Context): Store = Store(context)
     }

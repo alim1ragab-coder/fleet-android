@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,6 +43,8 @@ import com.tagaddod.fleet.data.Api
 import com.tagaddod.fleet.data.Draft
 import com.tagaddod.fleet.data.FleetDatabase
 import com.tagaddod.fleet.data.Store
+import com.tagaddod.fleet.data.Vehicles
+import com.tagaddod.fleet.data.normalizeArabic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,6 +73,7 @@ fun AnalysisScreen(store: Store, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var restored by remember { mutableStateOf(false) }
+    var clients by remember { mutableStateOf<List<String>>(emptyList()) }
 
     fun draftJson(): JSONObject = JSONObject()
         .put("clientName", clientName)
@@ -103,6 +108,17 @@ fun AnalysisScreen(store: Store, onBack: () -> Unit) {
             }
         }
         restored = true
+    }
+
+    LaunchedEffect(Unit) {
+        clients = parseList(store.clientsJson)
+        val token = store.token
+        if (token != null) {
+            runCatching { withContext(Dispatchers.IO) { Api.clients(token) } }.onSuccess { fresh ->
+                clients = fresh
+                store.clientsJson = org.json.JSONArray(fresh).toString()
+            }
+        }
     }
 
     val result = compute(acids, emptyWeight, beforeBoil, afterBoil, sedimentWeight)
@@ -175,20 +191,20 @@ fun AnalysisScreen(store: Store, onBack: () -> Unit) {
         )
         Spacer(Modifier.height(10.dp))
 
-        OutlinedTextField(
+        PickerField(
+            label = "العميل",
             value = clientName,
-            onValueChange = { clientName = it; keepDraft() },
-            label = { Text("العميل") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            options = clients,
+            emptyHint = "مفيش عملاء مسجلين لسه — اكتب الاسم بنفسك.",
+            onChange = { clientName = it; keepDraft() }
         )
         Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
+        PickerField(
+            label = "نوع العربية",
             value = vehicleType,
-            onValueChange = { vehicleType = it; keepDraft() },
-            label = { Text("نوع العربية") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            options = Vehicles.ALL,
+            emptyHint = "اكتب نوع العربية بنفسك.",
+            onChange = { vehicleType = it; keepDraft() }
         )
         Spacer(Modifier.height(8.dp))
 
@@ -243,6 +259,76 @@ fun AnalysisScreen(store: Store, onBack: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** A text field with a picker next to it, so he can choose a known name or type a new one. */
+@Composable
+private fun PickerField(
+    label: String,
+    value: String,
+    options: List<String>,
+    emptyHint: String,
+    onChange: (String) -> Unit
+) {
+    var open by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(label) },
+            singleLine = true,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = { query = ""; open = true }) { Text("اختر", fontSize = 12.sp) }
+    }
+    if (open) {
+        val filtered = if (query.isBlank()) options
+        else options.filter { normalizeArabic(it).contains(normalizeArabic(query)) }
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        label = { Text("دوّر") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Column(
+                        Modifier
+                            .heightIn(max = 260.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        if (filtered.isEmpty()) {
+                            Text(emptyHint, fontSize = 12.sp, color = Muted)
+                        }
+                        filtered.forEach { option ->
+                            TextButton(
+                                onClick = { onChange(option); open = false },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(option, fontSize = 13.sp, modifier = Modifier.fillMaxWidth())
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("تمام") } }
+        )
+    }
+}
+
+private fun parseList(raw: String): List<String> {
+    val out = mutableListOf<String>()
+    runCatching {
+        val array = org.json.JSONArray(raw)
+        for (i in 0 until array.length()) out.add(array.optString(i, ""))
+    }
+    return out.filter { it.isNotBlank() }
 }
 
 @Composable

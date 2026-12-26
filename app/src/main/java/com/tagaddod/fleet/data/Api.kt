@@ -54,6 +54,48 @@ object Api {
         return HomeState.from(res.getJSONObject("data"))
     }
 
+    /** Client names for the analysis picker, from the same pull the home screen does. */
+    fun clients(token: String): List<String> {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تحميل قائمة العملاء."))
+        }
+        val data = res.getJSONObject("data")
+        val locationClients = mutableListOf<String>()
+        val locationPlaces = mutableListOf<String>()
+        val locations = data.optJSONArray("clientLocations")
+        if (locations != null) {
+            for (i in 0 until locations.length()) {
+                val row = locations.optJSONObject(i) ?: continue
+                locationClients.add(row.optString("clientName", ""))
+                locationPlaces.add(row.optString("place", ""))
+            }
+        }
+        val savedPlaces = strings(data.optJSONArray("savedPlaces"))
+        val savedClients = strings(data.optJSONArray("savedClients"))
+        val tripPlaces = mutableListOf<String>()
+        val trips = data.optJSONArray("trips")
+        if (trips != null) {
+            for (i in 0 until trips.length()) {
+                val row = trips.optJSONObject(i) ?: continue
+                tripPlaces.add(row.optString("place", ""))
+            }
+        }
+        return analysisClients(
+            locationClients = locationClients + savedClients,
+            savedPlaces = savedPlaces,
+            locationPlaces = locationPlaces,
+            tripPlaces = tripPlaces
+        )
+    }
+
+    private fun strings(array: org.json.JSONArray?): List<String> {
+        if (array == null) return emptyList()
+        val out = mutableListOf<String>()
+        for (i in 0 until array.length()) out.add(array.optString(i, ""))
+        return out
+    }
+
     /** The supervisor sees this row; the phone keeps the draft until this succeeds. */
     fun saveAnalysis(token: String, payload: JSONObject): Boolean {
         val res = call("save_analysis", payload, token, 30000)
