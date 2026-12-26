@@ -285,7 +285,7 @@ fun AnalysisScreen(store: Store, onBack: () -> Unit) {
 
 /** A text field with a picker next to it, so he can choose a known name or type a new one. */
 @Composable
-private fun PickerField(
+internal fun PickerField(
     label: String,
     value: String,
     options: List<String>,

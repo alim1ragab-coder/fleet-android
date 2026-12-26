@@ -54,6 +54,38 @@ object Api {
         return HomeState.from(res.getJSONObject("data"))
     }
 
+    /** One closing row for one client on one day, exactly as the web app writes it. */
+    fun addCloseDay(token: String, payload: JSONObject): Boolean {
+        val res = call("add_close_day", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر حفظ تقفيل اليوم."))
+        }
+        return true
+    }
+
+    /** The day's closings, so the screen can show what is already saved. */
+    fun closeDays(token: String): List<com.tagaddod.fleet.ui.ClosingRow> {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تحميل التقفيلات."))
+        }
+        val rows = mutableListOf<com.tagaddod.fleet.ui.ClosingRow>()
+        val array = res.getJSONObject("data").optJSONArray("closeDays") ?: return rows
+        for (i in 0 until array.length()) {
+            val row = array.optJSONObject(i) ?: continue
+            rows.add(
+                com.tagaddod.fleet.ui.ClosingRow(
+                    client = row.optString("client", ""),
+                    received = row.optString("receivedQty", "0").toDoubleOrNull() ?: 0.0,
+                    order = row.optString("orderQty", "0").toDoubleOrNull() ?: 0.0,
+                    vehicle = row.optString("vehicle", ""),
+                    date = row.optString("date", "")
+                )
+            )
+        }
+        return rows
+    }
+
     /** Client names for the analysis picker, from the same pull the home screen does. */
     fun clients(token: String): List<String> {
         val res = call("get_state", JSONObject(), token, 30000)

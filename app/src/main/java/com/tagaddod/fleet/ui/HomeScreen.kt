@@ -88,7 +88,7 @@ private val SERVICES = listOf(
 )
 
 @Composable
-fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit) {
+fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -137,7 +137,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
             .padding(horizontal = 12.dp)
     ) {
         Spacer(Modifier.height(10.dp))
-        Hero(state = state, fallbackName = store.name, onSoon = { soon = it }, onAnalysis = onOpenAnalysis)
+        Hero(state = state, fallbackName = store.name, onSoon = { soon = it }, onAnalysis = onOpenAnalysis, onClosing = onOpenClosing)
 
         if (loading && state == null) {
             Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
@@ -185,7 +185,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                         service = service,
                         modifier = Modifier.weight(1f),
                         badge = if (service.title == "السجلات" && state?.isAdmin == true) state?.pendingExtra ?: 0 else 0,
-                        onClick = { if (service.title == "تحليل العينات") onOpenAnalysis() else soon = service.title }
+                        onClick = { if (service.title == "تحليل العينات") onOpenAnalysis() else if (service.title == "تقفيل اليوم") onOpenClosing() else soon = service.title }
                     )
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -254,7 +254,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
 }
 
 @Composable
-private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Unit, onAnalysis: () -> Unit) {
+private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Unit, onAnalysis: () -> Unit, onClosing: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -321,7 +321,7 @@ private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Un
                     Text("تحليل عينة زيت", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 OutlinedButton(
-                    onClick = { onSoon("تقفيل اليوم") },
+                    onClick = onClosing,
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
