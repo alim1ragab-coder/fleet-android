@@ -66,13 +66,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Ink = Color(0xFF1E171A)
-private val Wine = Color(0xFF6B102E)
-private val WineDeep = Color(0xFF3A112D)
-private val Paper = Color(0xFFFBF8F4)
-private val Line = Color(0xFFE2D8CD)
-private val Muted = Color(0xFF4A433E)
-private val Amber = Color(0xFFFFC233)
+internal val Ink = Color(0xFF1E171A)
+internal val Wine = Color(0xFF6B102E)
+internal val WineDeep = Color(0xFF3A112D)
+internal val Paper = Color(0xFFFBF8F4)
+internal val Line = Color(0xFFE2D8CD)
+internal val Muted = Color(0xFF4A433E)
+internal val Amber = Color(0xFFFFC233)
 
 private data class Service(val title: String, val subtitle: String, val art: Int)
 
@@ -88,7 +88,7 @@ private val SERVICES = listOf(
 )
 
 @Composable
-fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
+fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -137,7 +137,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
             .padding(horizontal = 12.dp)
     ) {
         Spacer(Modifier.height(10.dp))
-        Hero(state = state, fallbackName = store.name, onSoon = { soon = it })
+        Hero(state = state, fallbackName = store.name, onSoon = { soon = it }, onAnalysis = onOpenAnalysis)
 
         if (loading && state == null) {
             Box(Modifier.fillMaxWidth().height(80.dp), contentAlignment = Alignment.Center) {
@@ -185,7 +185,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
                         service = service,
                         modifier = Modifier.weight(1f),
                         badge = if (service.title == "السجلات" && state?.isAdmin == true) state?.pendingExtra ?: 0 else 0,
-                        onClick = { soon = service.title }
+                        onClick = { if (service.title == "تحليل العينات") onOpenAnalysis() else soon = service.title }
                     )
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -254,7 +254,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit) {
 }
 
 @Composable
-private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Unit) {
+private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Unit, onAnalysis: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -314,7 +314,7 @@ private fun Hero(state: HomeState?, fallbackName: String, onSoon: (String) -> Un
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { onSoon("تحليل العينات") },
+                    onClick = onAnalysis,
                     colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Ink),
                     shape = RoundedCornerShape(16.dp)
                 ) {

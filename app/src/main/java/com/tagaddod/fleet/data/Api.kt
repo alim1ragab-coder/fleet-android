@@ -54,6 +54,15 @@ object Api {
         return HomeState.from(res.getJSONObject("data"))
     }
 
+    /** The supervisor sees this row; the phone keeps the draft until this succeeds. */
+    fun saveAnalysis(token: String, payload: JSONObject): Boolean {
+        val res = call("save_analysis", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر حفظ التحليل."))
+        }
+        return true
+    }
+
     /** One row per open, exactly like the web app, so the supervisor's log stays true. */
     fun logOpen(token: String, location: Location?) {
         val payload = JSONObject().put("openId", "and_" + System.currentTimeMillis())

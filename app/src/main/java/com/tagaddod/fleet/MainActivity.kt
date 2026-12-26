@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.tagaddod.fleet.data.Store
 import com.tagaddod.fleet.ui.FleetTheme
+import com.tagaddod.fleet.ui.AnalysisScreen
 import com.tagaddod.fleet.ui.HomeScreen
 import com.tagaddod.fleet.ui.LoginScreen
 
@@ -27,6 +28,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             FleetTheme {
                 var signedIn by remember { mutableStateOf(store.token != null) }
+                var screen by remember { mutableStateOf("home") }
                 val askPermissions = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
                 ) { }
@@ -45,8 +47,14 @@ class MainActivity : ComponentActivity() {
                     if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
                 }
 
-                if (signedIn) {
-                    HomeScreen(store = store, onSignedOut = { signedIn = false })
+                if (signedIn && screen == "analysis") {
+                    AnalysisScreen(store = store, onBack = { screen = "home" })
+                } else if (signedIn) {
+                    HomeScreen(
+                        store = store,
+                        onSignedOut = { signedIn = false },
+                        onOpenAnalysis = { screen = "analysis" }
+                    )
                 } else {
                     LoginScreen(onSignedIn = { signedIn = true })
                 }
