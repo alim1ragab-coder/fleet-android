@@ -152,6 +152,7 @@ fun RepExitScreen(store: Store, onBack: () -> Unit) {
                     destination = row.destination,
                     departTime = row.departTime,
                     returnTime = row.returnTime,
+                    orderedQty = row.orderedQty,
                     receivedQty = row.receivedQty,
                     done = row.done,
                     createdAt = stamp
@@ -236,13 +237,14 @@ fun RepExitScreen(store: Store, onBack: () -> Unit) {
                     .horizontalScroll(rememberScrollState())
             ) {
                 TableLine(
-                    rep = "اسم المندوب",
+                    rep = "المندوب",
                     vehicle = "العربية",
-                    client = "العميل",
                     destination = "الوجهة",
-                    depart = "اتحرك",
-                    ret = "رجع",
-                    qty = "الكمية المستلمة",
+                    depart = "اتحرك الساعة كام",
+                    ret = "رجع الساعة كام",
+                    client = "اسم العميل",
+                    ordered = "الكمية نازلة بكام",
+                    received = "الكمية اللي جابها كام",
                     done = "تم",
                     header = true,
                     shaded = false,
@@ -262,11 +264,12 @@ fun RepExitScreen(store: Store, onBack: () -> Unit) {
                     TableLine(
                         rep = row.repName.ifBlank { "—" },
                         vehicle = row.vehicle.ifBlank { "—" },
-                        client = row.client.ifBlank { "—" },
                         destination = row.destination.ifBlank { "—" },
                         depart = row.departTime.ifBlank { "—" },
                         ret = row.returnTime.ifBlank { "—" },
-                        qty = row.receivedQty.ifBlank { "—" },
+                        client = row.client.ifBlank { "—" },
+                        ordered = row.orderedQty.ifBlank { "—" },
+                        received = row.receivedQty.ifBlank { "—" },
                         done = if (row.done) "✓" else "",
                         header = false,
                         shaded = row.done,
@@ -342,11 +345,12 @@ private fun rowId(row: ExitRow): String {
 private fun TableLine(
     rep: String,
     vehicle: String,
-    client: String,
     destination: String,
     depart: String,
     ret: String,
-    qty: String,
+    client: String,
+    ordered: String,
+    received: String,
     done: String,
     header: Boolean,
     shaded: Boolean,
@@ -368,14 +372,15 @@ private fun TableLine(
             .then(rowModifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Cell(rep + if (warning.isNotBlank() && !header) " ⚠" else "", 108.dp, header, warning)
-        Cell(vehicle, 88.dp, header, "")
-        Cell(client, 104.dp, header, "")
-        Cell(destination, 104.dp, header, "")
-        Cell(depart, 62.dp, header, "")
-        Cell(ret, 62.dp, header, "")
-        Cell(qty, 86.dp, header, "")
-        Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
+        Cell(rep + if (warning.isNotBlank() && !header) " ⚠" else "", 96.dp, header, warning)
+        Cell(vehicle, 84.dp, header, "")
+        Cell(destination, 92.dp, header, "")
+        Cell(depart, 78.dp, header, "")
+        Cell(ret, 78.dp, header, "")
+        Cell(client, 96.dp, header, "")
+        Cell(ordered, 84.dp, header, "")
+        Cell(received, 84.dp, header, "")
+        Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) {
             if (header) {
                 Text(done, fontWeight = FontWeight.Bold, fontSize = 11.sp)
             } else if (onTick != null) {
@@ -407,6 +412,7 @@ private fun ReturnEditDialog(
 ) {
     var ret by remember { mutableStateOf(note.returnTime.ifBlank { row.returnTime }) }
     var client by remember { mutableStateOf(note.client.ifBlank { row.client }) }
+    var ordered by remember { mutableStateOf(note.orderedQty.ifBlank { row.orderedQty }) }
     var qty by remember { mutableStateOf(note.qty.ifBlank { row.receivedQty }) }
     var done by remember { mutableStateOf(note.done || row.done) }
 
@@ -437,9 +443,17 @@ private fun ReturnEditDialog(
                 )
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
+                    value = ordered,
+                    onValueChange = { ordered = it },
+                    label = { Text("الكمية نازلة بكام") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
                     value = qty,
                     onValueChange = { qty = it },
-                    label = { Text("الكمية المستلمة") },
+                    label = { Text("الكمية اللي جابها كام") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
@@ -455,6 +469,7 @@ private fun ReturnEditDialog(
                     note.copy(
                         returnTime = ret.trim(),
                         client = client.trim(),
+                        orderedQty = ordered.trim(),
                         qty = qty.trim(),
                         done = done
                     )
