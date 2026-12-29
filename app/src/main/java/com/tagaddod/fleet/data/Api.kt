@@ -282,4 +282,30 @@ object Api {
         }
     }
 
+    // ---- extra days (يوم عمل إضافي) ----
+
+    fun extraDayExists(token: String, repPhone: String, date: String): Boolean {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) return false
+        val rows = res.optJSONObject("data")?.optJSONArray("extraDays") ?: return false
+        val phone = normalizePhone(repPhone)
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            if (row.optString("date") == date && normalizePhone(row.optString("ownerPhone", "")) == phone) return true
+        }
+        return false
+    }
+
+    fun addExtraDay(token: String, date: String, reason: String, repPhone: String, proofDataUrl: String?) {
+        val payload = JSONObject()
+            .put("date", date)
+            .put("reason", reason)
+            .put("repPhone", normalizePhone(repPhone))
+        if (!proofDataUrl.isNullOrBlank()) payload.put("proofDataUrl", proofDataUrl)
+        val res = call("add_extra_day", payload, token, 40000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تسجيل اليوم الإضافي."))
+        }
+    }
+
 }
