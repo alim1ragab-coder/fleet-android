@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.tagaddod.fleet.data.Store
 import com.tagaddod.fleet.ui.FleetTheme
 import com.tagaddod.fleet.ui.AnalysisScreen
+import com.tagaddod.fleet.ui.AdminScreen
 import com.tagaddod.fleet.ui.BasculeScreen
 import com.tagaddod.fleet.ui.ExtraDayScreen
 import com.tagaddod.fleet.ui.NewTripScreen
@@ -57,7 +58,9 @@ class MainActivity : ComponentActivity() {
                     if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
                 }
 
-                if (signedIn && screen == "analyses") {
+                if (signedIn && screen == "admin") {
+                    AdminScreen(store = store, onBack = { screen = "home" })
+                } else if (signedIn && screen == "analyses") {
                     RepAnalysesScreen(store = store, onBack = { screen = "home" })
                 } else if (signedIn && screen == "settlement") {
                     SettlementScreen(store = store, onBack = { screen = "home" })
@@ -92,6 +95,7 @@ class MainActivity : ComponentActivity() {
                         onOpenRecords = { screen = "records" },
                         onOpenSettlement = { screen = "settlement" },
                         onOpenAnalyses = { screen = "analyses" },
+                        onOpenAdmin = { screen = "admin" },
                         onOpenDispatch = { screen = "dispatch" },
                         onOpenLocations = { screen = "locations" }
                     )
