@@ -88,7 +88,7 @@ private val SERVICES = listOf(
 )
 
 @Composable
-fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit) {
+fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit, onOpenBascule: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -185,7 +185,14 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                         service = service,
                         modifier = Modifier.weight(1f),
                         badge = if (service.title == "السجلات" && state?.isAdmin == true) state?.pendingExtra ?: 0 else 0,
-                        onClick = { if (service.title == "تحليل العينات") onOpenAnalysis() else if (service.title == "تقفيل اليوم") onOpenClosing() else soon = service.title }
+                        onClick = {
+                            when (service.title) {
+                                "تحليل العينات" -> onOpenAnalysis()
+                                "تقفيل اليوم" -> onOpenClosing()
+                                "البسكول والكارتات" -> onOpenBascule()
+                                else -> soon = service.title
+                            }
+                        }
                     )
                 }
                 if (row.size == 1) Spacer(Modifier.weight(1f))

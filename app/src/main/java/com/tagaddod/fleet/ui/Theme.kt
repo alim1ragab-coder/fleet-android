@@ -7,37 +7,37 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val Maroon = Color(0xFF8A1538)
-val MaroonDark = Color(0xFF5E0E26)
-val Sand = Color(0xFFFBF6F2)
-val Gold = Color(0xFFC9A227)
+val Maroon = Color(0xFF6B102E)
+val MaroonDark = Color(0xFF4A0A20)
+val Sand = Color(0xFFEFE5D7)
+val Gold = Color(0xFFD97706)
 
 private val Light = lightColorScheme(
     primary = Maroon,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFF6E4E9),
+    primaryContainer = Color(0xFFFDF2F6),
     onPrimaryContainer = MaroonDark,
     secondary = Gold,
     background = Sand,
-    onBackground = Color(0xFF1C1B1F),
+    onBackground = Color(0xFF1E1A18),
     surface = Color.White,
-    onSurface = Color(0xFF1C1B1F),
-    surfaceVariant = Color(0xFFF1E8E4),
-    onSurfaceVariant = Color(0xFF5A4A50)
+    onSurface = Color(0xFF1E1A18),
+    surfaceVariant = Color(0xFFF0E3D2),
+    onSurfaceVariant = Color(0xFF6B625C)
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFE9A7BC),
-    onPrimary = Color(0xFF3A0716),
-    primaryContainer = Color(0xFF5E0E26),
-    onPrimaryContainer = Color(0xFFFFD9E3),
+    primary = Color(0xFF0E766D),
+    onPrimary = Color(0xFFEAF6F4),
+    primaryContainer = Color(0xFF132B2F),
+    onPrimaryContainer = Color(0xFFD7F2EE),
     secondary = Gold,
-    background = Color(0xFF15100F),
-    onBackground = Color(0xFFF2E6E3),
-    surface = Color(0xFF201917),
-    onSurface = Color(0xFFF2E6E3),
-    surfaceVariant = Color(0xFF2B2220),
-    onSurfaceVariant = Color(0xFFD6C4C6)
+    background = Color(0xFF071114),
+    onBackground = Color(0xFFEEF1F6),
+    surface = Color(0xFF0D1B1F),
+    onSurface = Color(0xFFEEF1F6),
+    surfaceVariant = Color(0xFF14282C),
+    onSurfaceVariant = Color(0xFFB9C9C1)
 )
 
 @Composable

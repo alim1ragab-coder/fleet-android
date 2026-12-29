@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import com.tagaddod.fleet.data.Store
 import com.tagaddod.fleet.ui.FleetTheme
 import com.tagaddod.fleet.ui.AnalysisScreen
+import com.tagaddod.fleet.ui.BasculeScreen
 import com.tagaddod.fleet.ui.DailyClosingScreen
 import com.tagaddod.fleet.ui.HomeScreen
 import com.tagaddod.fleet.ui.LoginScreen
@@ -48,7 +49,9 @@ class MainActivity : ComponentActivity() {
                     if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
                 }
 
-                if (signedIn && screen == "closing") {
+                if (signedIn && screen == "bascule") {
+                    BasculeScreen(store = store, onBack = { screen = "home" })
+                } else if (signedIn && screen == "closing") {
                     DailyClosingScreen(store = store, onBack = { screen = "home" })
                 } else if (signedIn && screen == "analysis") {
                     AnalysisScreen(store = store, onBack = { screen = "home" })
@@ -57,7 +60,8 @@ class MainActivity : ComponentActivity() {
                         store = store,
                         onSignedOut = { signedIn = false },
                         onOpenAnalysis = { screen = "analysis" },
-                        onOpenClosing = { screen = "closing" }
+                        onOpenClosing = { screen = "closing" },
+                        onOpenBascule = { screen = "bascule" }
                     )
                 } else {
                     LoginScreen(onSignedIn = { signedIn = true })
