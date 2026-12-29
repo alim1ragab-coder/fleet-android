@@ -587,4 +587,54 @@ object Api {
         return raw.toDoubleOrNull() ?: row.optDouble(key, 0.0)
     }
 
+    /** The two sources of تفاصيل خروج المناديب: تحرك السيارات and تقفيل اليوم, in one pull. */
+    data class ExitSources(
+        val dispatches: List<DispatchRecord>,
+        val closings: List<Closing>
+    )
+
+    fun exitSources(token: String): ExitSources {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تحميل حركات المناديب."))
+        }
+        val data = res.optJSONObject("data") ?: JSONObject()
+        val dispatches = mutableListOf<DispatchRecord>()
+        val array = data.optJSONArray("dispatches")
+        if (array != null) {
+            for (i in 0 until array.length()) {
+                val row = array.optJSONObject(i) ?: continue
+                dispatches.add(
+                    DispatchRecord(
+                        id = row.optString("id", "d_" + i),
+                        vehicleType = row.optString("vehicleType", ""),
+                        plate = row.optString("vehicleNumber", row.optString("plate", "")),
+                        routeFrom = row.optString("routeFrom", ""),
+                        routeTo = row.optString("routeTo", ""),
+                        driverName = row.optString("driverName", ""),
+                        driverPhone = row.optString("driverPhone", ""),
+                        repName = row.optString("repName", ""),
+                        repPhone = row.optString("repPhone", ""),
+                        message = row.optString("message", ""),
+                        createdAt = row.optString("createdAt", "")
+                    )
+                )
+            }
+        }
+        return ExitSources(dispatches, ExitTable.closingRows(data.optJSONArray("closeDays")))
+    }
+
+    /**
+     * Writes one row of «حركات المناديب» through `save_rep_movement`. The id is the dedupe key:
+     * saving the same row again updates it in place instead of adding a second one.
+     */
+    fun saveRepMovement(token: String, row: RepMovementRow): Boolean {
+        val payload = JSONObject().put("row", row.toJson())
+        val res = call("save_rep_movement", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر رفع حركة المندوب."))
+        }
+        return true
+    }
+
 }
