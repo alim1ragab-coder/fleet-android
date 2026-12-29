@@ -39,4 +39,16 @@
         android:ellipsize="end"
         android:textSize="11sp"
         android:textColor="#6B6B6B" />
+    <TextView
+        android:id="@+id/widget_mic"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="2dp"
+        android:background="#6B102E"
+        android:text="🎤 اتكلم"
+        android:textColor="#FFFFFF"
+        android:textSize="11sp"
+        android:textStyle="bold" />
 </LinearLayout>
