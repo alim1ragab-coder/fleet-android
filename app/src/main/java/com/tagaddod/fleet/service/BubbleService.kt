@@ -73,9 +73,9 @@ class BubbleService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("الزر العائم شغال")
-            .setContentText("دوس على الأيقونة واتكلم — الحركة بتتحفظ لوحدها.")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText("الزر العائم شغال — دوس على الأيقونة واتكلم، الحركة بتتحفظ لوحدها.")
             .setOngoing(true)
             .setContentIntent(open)
             .build()
