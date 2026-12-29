@@ -93,6 +93,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
     onOpenExtra: () -> Unit = {},
     onOpenRepExit: () -> Unit = {},
     onOpenRecords: () -> Unit = {},
+    onOpenSettlement: () -> Unit = {},
     onOpenDispatch: () -> Unit = {},
     onOpenLocations: () -> Unit = {}) {
     val context = LocalContext.current
@@ -208,6 +209,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                                 "يوم عمل إضافي" -> onOpenExtra()
                                 "مواقع العملاء" -> onOpenLocations()
                                 "السجلات" -> onOpenRecords()
+                                "تسوية العهدة" -> onOpenSettlement()
                                 else -> soon = service.title
                             }
                         }
