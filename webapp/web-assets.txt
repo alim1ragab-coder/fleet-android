@@ -1,0 +1,47 @@
+# The published web build, fetched from the live site at build time and packed into
+# the APK's assets. Format: <url> <path inside assets/web>.
+
+https://fleet-tagaddod.ai.studio/index.html index.html
+https://fleet-tagaddod.ai.studio/manifest.json manifest.json
+https://fleet-tagaddod.ai.studio/sw.js sw.js
+https://fleet-tagaddod.ai.studio/assets/aistudio/logo_a5e4a73f.PNG assets/aistudio/logo_a5e4a73f.PNG
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_bascule_tolls.webp assets/tiles/tile_bascule_tolls.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_cash_settlement.webp assets/tiles/tile_cash_settlement.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_client_gps.webp assets/tiles/tile_client_gps.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_daily_closing.webp assets/tiles/tile_daily_closing.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_extra_day.webp assets/tiles/tile_extra_day.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_oil_analysis.webp assets/tiles/tile_oil_analysis.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_records.webp assets/tiles/tile_records.webp
+https://fleet-tagaddod.ai.studio/assets/tiles/tile_travel_trips.webp assets/tiles/tile_travel_trips.webp
+https://fleet-tagaddod.ai.studio/src/assets/images/cash_custody_settlement_1796759443640.jpg src/assets/images/cash_custody_settlement_1796759443640.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/client_gps_pin_1796759442003.jpg src/assets/images/client_gps_pin_1796759442003.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/extra_shift_overtime_1796759442898.jpg src/assets/images/extra_shift_overtime_1796759442898.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/hero_fleet_superapp_1796847734728.jpg src/assets/images/hero_fleet_superapp_1796847734728.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/hero_fleet_tagaddod_2x.webp src/assets/images/hero_fleet_tagaddod_2x.webp
+https://fleet-tagaddod.ai.studio/src/assets/images/hero_tagaddod_modern_2x.webp src/assets/images/hero_tagaddod_modern_2x.webp
+https://fleet-tagaddod.ai.studio/src/assets/images/hero_tagaddod_modern_3x.webp src/assets/images/hero_tagaddod_modern_3x.webp
+https://fleet-tagaddod.ai.studio/src/assets/images/lab_beaker_tagaddod_1796758674034.jpg src/assets/images/lab_beaker_tagaddod_1796758674034.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/settlement_fleet_tagaddod_1796758675651.jpg src/assets/images/settlement_fleet_tagaddod_1796758675651.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/telecom_bascule_card_1796847735290.jpg src/assets/images/telecom_bascule_card_1796847735290.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/telecom_closing_card_1796847735212.webp src/assets/images/telecom_closing_card_1796847735212.webp
+https://fleet-tagaddod.ai.studio/src/assets/images/telecom_dispatch_card_1796847735836.jpg src/assets/images/telecom_dispatch_card_1796847735836.jpg
+https://fleet-tagaddod.ai.studio/src/assets/images/trip_delta_highway_1796759442206.jpg src/assets/images/trip_delta_highway_1796759442206.jpg
+https://fleet-tagaddod.ai.studio/assets/index-DrZtuIVJ.js assets/index-DrZtuIVJ.js
+https://fleet-tagaddod.ai.studio/assets/index-NexmGaKZ.css assets/index-NexmGaKZ.css
+
+# Loaded by the page from other servers; shipped inside the APK instead.
+https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap hosted/fonts.css
+https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS8p4_RHH1.woff2 hosted/gstatic/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS8p4_RHH1.woff2
+https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS8p4_RA.woff2 hosted/gstatic/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS8p4_RA.woff2
+https://fonts.gstatic.com/s/cairo/v31/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS8p4_RHH1.woff2 hosted/gstatic/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS8p4_RHH1.woff2
+https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx3cwgknk-6nFg.woff2 hosted/gstatic/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx3cwgknk-6nFg.woff2
+https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx7cwgknk-6nFg.woff2 hosted/gstatic/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx7cwgknk-6nFg.woff2
+https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2 hosted/gstatic/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwgknk-4.woff2
+https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxPcwgknk-6nFg.woff2 hosted/gstatic/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxPcwgknk-6nFg.woff2
+https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxTcwgknk-6nFg.woff2 hosted/gstatic/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxTcwgknk-6nFg.woff2
+https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx_cwgknk-6nFg.woff2 hosted/gstatic/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx_cwgknk-6nFg.woff2
+https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yygg_vb.woff2 hosted/gstatic/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko20yygg_vb.woff2
+https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko40yygg_vbd-E.woff2 hosted/gstatic/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko40yygg_vbd-E.woff2
+https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko50yygg_vbd-E.woff2 hosted/gstatic/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko50yygg_vbd-E.woff2
+https://fonts.gstatic.com/s/plusjakartasans/v12/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko70yygg_vbd-E.woff2 hosted/gstatic/LDIoaomQNQcsA88c7O9yZ4KMCoOg4Ko70yygg_vbd-E.woff2
+https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js hosted/xlsx.bundle.js
