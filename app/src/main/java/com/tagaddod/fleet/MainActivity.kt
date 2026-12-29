@@ -21,6 +21,7 @@ import com.tagaddod.fleet.ui.BasculeScreen
 import com.tagaddod.fleet.ui.ExtraDayScreen
 import com.tagaddod.fleet.ui.NewTripScreen
 import com.tagaddod.fleet.ui.RecordsScreen
+import com.tagaddod.fleet.ui.RepAnalysesScreen
 import com.tagaddod.fleet.ui.RepExitScreen
 import com.tagaddod.fleet.ui.SettlementScreen
 import com.tagaddod.fleet.ui.DailyClosingScreen
@@ -56,7 +57,9 @@ class MainActivity : ComponentActivity() {
                     if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
                 }
 
-                if (signedIn && screen == "settlement") {
+                if (signedIn && screen == "analyses") {
+                    RepAnalysesScreen(store = store, onBack = { screen = "home" })
+                } else if (signedIn && screen == "settlement") {
                     SettlementScreen(store = store, onBack = { screen = "home" })
                 } else if (signedIn && screen == "records") {
                     RecordsScreen(store = store, onBack = { screen = "home" })
@@ -88,6 +91,7 @@ class MainActivity : ComponentActivity() {
                         onOpenRepExit = { screen = "repexit" },
                         onOpenRecords = { screen = "records" },
                         onOpenSettlement = { screen = "settlement" },
+                        onOpenAnalyses = { screen = "analyses" },
                         onOpenDispatch = { screen = "dispatch" },
                         onOpenLocations = { screen = "locations" }
                     )
