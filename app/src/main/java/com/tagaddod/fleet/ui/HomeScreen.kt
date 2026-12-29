@@ -96,7 +96,8 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
     onOpenSettlement: () -> Unit = {},
     onOpenAnalyses: () -> Unit = {},
     onOpenDispatch: () -> Unit = {},
-    onOpenLocations: () -> Unit = {}) {
+    onOpenLocations: () -> Unit = {},
+    onOpenAdmin: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -188,6 +189,14 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                 background = Color(0xFFFDF2F6),
                 border = Color(0xFFE7A9BE),
                 onClick = { onOpenAnalyses() }
+            )
+            Spacer(Modifier.height(8.dp))
+            WideTile(
+                title = "إدارة النظام",
+                subtitle = "الحسابات، البدل الافتراضي، سجل الفتحات والنسخ الاحتياطي",
+                background = Color(0xFFF1F5F9),
+                border = Color(0xFFCBD5E1),
+                onClick = { onOpenAdmin() }
             )
         }
 
