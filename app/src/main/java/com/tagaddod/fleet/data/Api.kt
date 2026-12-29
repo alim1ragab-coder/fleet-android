@@ -497,4 +497,27 @@ object Api {
         if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر تنفيذ المراجعة."))
     }
 
+    fun addSettlement(
+        token: String,
+        date: String,
+        receivedToday: Double,
+        priorBalance: Double,
+        totalCash: Double,
+        expenses: org.json.JSONArray,
+        spent: Double,
+        remaining: Double
+    ) {
+        val payload = JSONObject()
+            .put("date", date)
+            .put("receivedToday", receivedToday)
+            .put("priorBalance", priorBalance)
+            .put("totalCash", totalCash)
+            .put("expenses", expenses)
+            .put("spent", spent)
+            .put("remaining", remaining)
+            .put("isCustody", true)
+        val res = call("add_settlement", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر حفظ التسوية."))
+    }
+
 }
