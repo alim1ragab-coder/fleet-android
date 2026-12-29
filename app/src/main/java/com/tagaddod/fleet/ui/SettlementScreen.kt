@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +58,8 @@ import java.util.Locale
 fun SettlementScreen(store: Store, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // The share image follows the app's theme, the way the web picks its palette.
+    val palette = if (isSystemInDarkTheme()) SettlementImage.Palette.NIGHT else SettlementImage.Palette.CREAM
 
     var date by remember { mutableStateOf(todayIso()) }
     var received by remember { mutableStateOf("") }
@@ -129,7 +132,8 @@ fun SettlementScreen(store: Store, onBack: () -> Unit) {
                     },
                     gratuities = validItems.filter { (it.gratuity.toDoubleOrNull() ?: 0.0) > 0 }.map {
                         SettlementImage.Line("إكرامية ${it.name.trim()}", it.gratuity.toDoubleOrNull() ?: 0.0)
-                    }
+                    },
+                    palette = palette
                 )
                 shareImage(context, bitmap, "تسوية_العهدة_$date.png")
                 items.clear()
