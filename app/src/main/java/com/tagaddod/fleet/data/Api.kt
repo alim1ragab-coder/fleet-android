@@ -393,4 +393,108 @@ object Api {
         runCatching { call("add_dispatch", payload, token, 30000) }
     }
 
+    // ---- records (السجلات) ----
+
+    data class TripRow(
+        val id: String,
+        val repName: String,
+        val date: String,
+        val place: String,
+        val client: String,
+        val allowance: Double
+    )
+
+    data class ExtraRow(
+        val id: String,
+        val repName: String,
+        val date: String,
+        val reason: String,
+        val status: String,
+        val proofUrl: String
+    )
+
+    data class CloseRow(
+        val date: String,
+        val client: String,
+        val vehicle: String,
+        val order: Double,
+        val received: Double,
+        val repName: String
+    )
+
+    data class RecordsSnapshot(
+        val trips: List<TripRow> = emptyList(),
+        val extras: List<ExtraRow> = emptyList(),
+        val closings: List<CloseRow> = emptyList()
+    )
+
+    fun records(token: String): RecordsSnapshot {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر تحميل السجلات."))
+        val data = res.optJSONObject("data") ?: JSONObject()
+        val trips = mutableListOf<TripRow>()
+        data.optJSONArray("trips")?.let { a ->
+            for (i in 0 until a.length()) {
+                val row = a.optJSONObject(i) ?: continue
+                trips.add(
+                    TripRow(
+                        id = row.optString("id"),
+                        repName = row.optString("repName"),
+                        date = row.optString("date"),
+                        place = row.optString("place"),
+                        client = row.optString("client"),
+                        allowance = row.optDouble("allowance", 0.0)
+                    )
+                )
+            }
+        }
+        val extras = mutableListOf<ExtraRow>()
+        data.optJSONArray("extraDays")?.let { a ->
+            for (i in 0 until a.length()) {
+                val row = a.optJSONObject(i) ?: continue
+                extras.add(
+                    ExtraRow(
+                        id = row.optString("id"),
+                        repName = row.optString("repName"),
+                        date = row.optString("date"),
+                        reason = row.optString("reason"),
+                        status = row.optString("status", "pending"),
+                        proofUrl = row.optString("proofUrl")
+                    )
+                )
+            }
+        }
+        val closings = mutableListOf<CloseRow>()
+        data.optJSONArray("closeDays")?.let { a ->
+            for (i in 0 until a.length()) {
+                val row = a.optJSONObject(i) ?: continue
+                closings.add(
+                    CloseRow(
+                        date = row.optString("date"),
+                        client = row.optString("client"),
+                        vehicle = row.optString("vehicle"),
+                        order = row.optString("orderQty", "0").toDoubleOrNull() ?: 0.0,
+                        received = row.optString("receivedQty", "0").toDoubleOrNull() ?: 0.0,
+                        repName = row.optString("repName")
+                    )
+                )
+            }
+        }
+        return RecordsSnapshot(trips, extras, closings)
+    }
+
+    fun deleteTrip(token: String, id: String) {
+        val res = call("delete_trip", JSONObject().put("id", id), token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر حذف الرحلة."))
+    }
+
+    fun reviewExtra(token: String, id: String, status: String) {
+        val payload = JSONObject()
+            .put("type", "extra")
+            .put("status", status)
+            .put("ids", org.json.JSONArray().put(id))
+        val res = call("review_records", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر تنفيذ المراجعة."))
+    }
+
 }
