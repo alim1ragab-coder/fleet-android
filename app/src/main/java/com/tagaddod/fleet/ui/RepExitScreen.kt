@@ -2,8 +2,12 @@ package com.tagaddod.fleet.ui
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -32,14 +38,24 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tagaddod.fleet.VoiceCaptureActivity
 import com.tagaddod.fleet.data.Api
+import com.tagaddod.fleet.data.DispatchBook
+import com.tagaddod.fleet.data.DispatchRecord
+import com.tagaddod.fleet.data.ExitNote
+import com.tagaddod.fleet.data.ExitNoteStore
+import com.tagaddod.fleet.data.ExitRow
+import com.tagaddod.fleet.data.ExitTable
 import com.tagaddod.fleet.data.Movement
 import com.tagaddod.fleet.data.MovementStore
+import com.tagaddod.fleet.data.RepMovementQueue
+import com.tagaddod.fleet.data.RepMovementRow
 import com.tagaddod.fleet.data.Store
 import com.tagaddod.fleet.data.VoiceParser
 import kotlinx.coroutines.Dispatchers
@@ -50,152 +66,238 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * تفاصيل خروج المناديب: the day's departures and returns, from the bubble, from speech inside the
- * app, or typed, with the closing quantity of the same rep and client next to each row.
+ * تفاصيل خروج المناديب: one working table, eight columns in his order, built from تحرك السيارات
+ * (rep, vehicle, destination, departure) and تقفيل اليوم (client, received quantity), with the
+ * return time from dictation or typed, and a tick for a finished row.
+ *
+ * Saving writes «حركات المناديب»: local first, then the server, one row per id so a re-save updates
+ * the same row instead of adding a second one.
  */
 @Composable
 fun RepExitScreen(store: Store, onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
     var day by remember { mutableStateOf(todayIso()) }
+    var dispatches by remember { mutableStateOf(listOf<DispatchRecord>()) }
+    var closings by remember { mutableStateOf(listOf<com.tagaddod.fleet.data.Closing>()) }
     var movements by remember { mutableStateOf(MovementStore.load(context)) }
-    var closings by remember { mutableStateOf(listOf<Triple<String, String, Double>>()) }
+    var notes by remember { mutableStateOf(ExitNoteStore.load(context)) }
+    var loading by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+    var pending by remember { mutableStateOf(RepMovementQueue.pendingCount(context)) }
+    var editing by remember { mutableStateOf<ExitRow?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<Movement?>(null) }
-    var clearAsk by remember { mutableStateOf(false) }
     var pasting by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
 
-    fun reload() {
-        movements = MovementStore.load(context)
-    }
-
-    LaunchedEffect(Unit) { reload() }
-
-    LaunchedEffect(day) {
-        val token = store.token ?: return@LaunchedEffect
-        withContext(Dispatchers.IO) {
+    fun loadSources() {
+        val token = store.token ?: return
+        loading = true
+        scope.launch {
             try {
-                closings = Api.closeDays(token).map { Triple(it.repName, it.client, it.received) }
-            } catch (_: Exception) {
+                val fresh = withContext(Dispatchers.IO) { Api.exitSources(token) }
+                val local = withContext(Dispatchers.IO) { DispatchBook(context).history() }
+                val seen = fresh.dispatches.map { it.fingerprint() }.toMutableSet()
+                val extra = local.filter { it.createdAt.startsWith(day) && seen.add(it.fingerprint()) }
+                dispatches = fresh.dispatches.filter { it.createdAt.startsWith(day) } + extra
+                closings = fresh.closings
+                error = ""
+            } catch (err: Exception) {
+                val local = withContext(Dispatchers.IO) { DispatchBook(context).history() }
+                dispatches = local.filter { it.createdAt.startsWith(day) }
+                error = "الإنترنت فاصل. الجدول بيقرأ من تحرك السيارات وتقفيل اليوم في Google Sheets."
+            } finally {
+                loading = false
             }
         }
     }
 
-    val dayRows = movements.filter { it.day == day }
-    val openCount = dayRows.count { it.open }
-    val closedCount = dayRows.size - openCount
-    val tons = dayRows.filter { !it.open }.sumOf { it.qty }
+    LaunchedEffect(day) { loadSources() }
+    LaunchedEffect(Unit) { movements = MovementStore.load(context) }
+
+    val rows = ExitTable.build(day, dispatches, movements, closings, notes)
+    val doneCount = rows.count { it.done }
+    val pendingQty = rows.count { it.receivedQty.isBlank() }
+
+    fun putNote(row: ExitRow, note: ExitNote) {
+        ExitNoteStore.put(context, row.key, note)
+        notes = ExitNoteStore.load(context)
+    }
+
+    fun save() {
+        val token = store.token
+        if (token == null) {
+            error = "سجل الدخول الأول عشان ترفع حركات المناديب."
+            return
+        }
+        if (rows.isEmpty()) {
+            status = "مفيش حركات في اليوم ده."
+            return
+        }
+        saving = true
+        status = ""
+        error = ""
+        val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
+        rows.forEach { row ->
+            RepMovementQueue.upsert(
+                context,
+                RepMovementRow(
+                    id = rowId(row),
+                    day = day,
+                    repName = row.repName,
+                    vehicle = row.vehicle,
+                    client = row.client,
+                    destination = row.destination,
+                    departTime = row.departTime,
+                    returnTime = row.returnTime,
+                    receivedQty = row.receivedQty,
+                    done = row.done,
+                    createdAt = stamp
+                )
+            )
+        }
+        pending = RepMovementQueue.pendingCount(context)
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { RepMovementQueue.flush(context, token) }
+            pending = RepMovementQueue.pendingCount(context)
+            saving = false
+            status = if (result.second.isBlank()) {
+                "تم حفظ ${result.first} حركة في «حركات المناديب»."
+            } else {
+                "اتحفظت ${result.first} حركة. الباقي محفوظ على الموبايل وهيترفع أول ما الشبكة ترجع: ${result.second}"
+            }
+        }
+    }
 
     LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "رجوع") }
-                Text("تفاصيل خروج المناديب", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    Text("تفاصيل خروج المناديب", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "جدول شغّال من تحرك السيارات وتقفيل اليوم · بيتحفظ في «حركات المناديب»",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
         item {
             Column(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(12.dp)
+                Modifier.fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                    .padding(12.dp)
             ) {
                 RepDateRow(day) { day = it }
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        context.startActivity(Intent(context, VoiceCaptureActivity::class.java))
-                    }) { Text("🎤 سجّل بالصوت") }
+                    Button(onClick = { context.startActivity(Intent(context, VoiceCaptureActivity::class.java)) }) {
+                        Text("🎤 سجّل بالصوت")
+                    }
                     TextButton(onClick = { adding = true }) { Text("إضافة حركة") }
                     TextButton(onClick = { pasting = true }) { Text("الصق قائمة") }
-                    TextButton(onClick = { clearAsk = true }) { Text("مسح الجدول", color = MaterialTheme.colorScheme.error) }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "سجل خروج المناديب · عدد الحركات: ${dayRows.size} · النهاردة",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    "مفتوحة: $openCount · مقفولة: $closedCount · إجمالي: ${fmt(tons)} طن",
+                    "الحركات: ${rows.size} · تم: $doneCount · من غير كمية: $pendingQty" +
+                        if (pending > 0) " · في الانتظار للرفع: $pending" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        }
-
-        if (dayRows.isEmpty()) {
-            item {
-                Text(
-                    "مفيش حركات في اليوم ده. دوس «سجّل بالصوت» أو أضف حركة بالكتابة.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        items(dayRows.size) { index ->
-            val movement = dayRows[index]
-            val quantity = closingFor(movement, closings)
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
-                    .padding(12.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            movement.repName.ifBlank { "محتاج اسم المندوب" } + if (movement.localOnly) " (محلي)" else "",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Text(
-                            movement.vehicles.joinToString(" + ").ifBlank { "بدون عربية" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            listOfNotNull(
-                                movement.client.takeIf { it.isNotBlank() }?.let { "العميل: $it" },
-                                movement.departTime.takeIf { it.isNotBlank() }?.let { "اتحرك $it" },
-                                movement.returnTime.takeIf { it.isNotBlank() }?.let { "رجع $it" }
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "الكمية: $quantity",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        TextButton(onClick = {
-                            val updated = movements.map {
-                                if (it.id == movement.id) it.copy(open = !it.open) else it
-                            }
-                            MovementStore.save(context, updated)
-                            reload()
-                        }) { Text(if (movement.open) "تم" else "إعادة فتح", fontSize = 12.sp) }
-                        TextButton(onClick = { renaming = movement }) { Text("الاسم", fontSize = 12.sp) }
-                    }
+                if (status.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+                if (error.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(error, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = { save() }, enabled = !saving) {
+                    Text(if (saving) "بيتحفظ…" else "حفظ الحركة")
                 }
             }
         }
+
+        item {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
+                    .padding(vertical = 4.dp)
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                TableLine(
+                    rep = "اسم المندوب",
+                    vehicle = "العربية",
+                    client = "العميل",
+                    destination = "الوجهة",
+                    depart = "اتحرك",
+                    ret = "رجع",
+                    qty = "الكمية المستلمة",
+                    done = "تم",
+                    header = true,
+                    shaded = false,
+                    warning = "",
+                    onTick = null,
+                    onClick = null
+                )
+                if (rows.isEmpty()) {
+                    Text(
+                        if (loading) "بيحمّل…" else "مفيش حركات في اليوم ده. سجّل بالصوت أو أضف حركة.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+                rows.forEach { row ->
+                    TableLine(
+                        rep = row.repName.ifBlank { "—" },
+                        vehicle = row.vehicle.ifBlank { "—" },
+                        client = row.client.ifBlank { "—" },
+                        destination = row.destination.ifBlank { "—" },
+                        depart = row.departTime.ifBlank { "—" },
+                        ret = row.returnTime.ifBlank { "—" },
+                        qty = row.receivedQty.ifBlank { "—" },
+                        done = if (row.done) "✓" else "",
+                        header = false,
+                        shaded = row.done,
+                        warning = row.warning,
+                        onTick = {
+                            putNote(row, (notes[row.key] ?: ExitNote()).copy(done = !row.done))
+                        },
+                        onClick = { editing = row }
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                "العميل والكمية المستلمة من تقفيل اليوم، والباقي من تحرك السيارات. لو المطابقة مش مؤكدة الخانة بتفضل فاضية وبيظهر تحذير — اكتبها بنفسك.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 
-    if (pasting) {
-        PasteListDialog(
-            onDismiss = { pasting = false },
-            onAdd = { rows ->
-                rows.forEach { MovementStore.add(context, it.copy(day = day)) }
-                pasting = false
-                reload()
-            },
-            defaultName = store.name,
-            defaultPhone = store.phone
+    editing?.let { row ->
+        ReturnEditDialog(
+            row = row,
+            note = notes[row.key] ?: ExitNote(),
+            onDismiss = { editing = null },
+            onSave = { note ->
+                putNote(row, note)
+                editing = null
+            }
         )
     }
 
@@ -205,69 +307,162 @@ fun RepExitScreen(store: Store, onBack: () -> Unit) {
             onAdd = { movement ->
                 MovementStore.add(context, movement.copy(day = day))
                 adding = false
-                reload()
+                movements = MovementStore.load(context)
             },
             defaultName = store.name,
             defaultPhone = store.phone
         )
     }
 
-    renaming?.let { movement ->
-        var name by remember { mutableStateOf(movement.repName) }
-        AlertDialog(
-            onDismissRequest = { renaming = null },
-            title = { Text("اسم المندوب") },
-            text = {
-                Column {
-                    Text(
-                        "الاسم بيتحفظ محليًا للربط في الجدول ده بس بدون تعديل السجل أو الشيت.",
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                    OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true)
-                }
+    if (pasting) {
+        PasteListDialog(
+            onDismiss = { pasting = false },
+            onAdd = { list ->
+                list.forEach { MovementStore.add(context, it.copy(day = day)) }
+                pasting = false
+                movements = MovementStore.load(context)
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    val updated = movements.map {
-                        if (it.id == movement.id) it.copy(repName = name.trim(), localOnly = true) else it
-                    }
-                    MovementStore.save(context, updated)
-                    renaming = null
-                    reload()
-                }) { Text("حفظ", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text("إلغاء") } }
-        )
-    }
-
-    if (clearAsk) {
-        AlertDialog(
-            onDismissRequest = { clearAsk = false },
-            title = { Text("مسح الجدول") },
-            text = { Text("هيتمسح كل حركات اليوم من الشاشة. مفيش أي حاجة بتتأثر في Google Sheets.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    MovementStore.clearDay(context, day)
-                    clearAsk = false
-                    reload()
-                }) { Text("امسح", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = { TextButton(onClick = { clearAsk = false }) { Text("إلغاء") } }
+            defaultName = store.name,
+            defaultPhone = store.phone
         )
     }
 }
 
-/** The closing quantity for the same rep, day and client; the three messages come from the spec. */
-private fun closingFor(movement: Movement, closings: List<Triple<String, String, Double>>): String {
-    if (movement.repName.isBlank()) return "محتاج اسم المندوب"
-    val matches = closings.filter {
-        it.first.contains(movement.repName) && (movement.client.isBlank() || it.second == movement.client)
+/** The row's identity in the sheet: stable per dispatch and vehicle, so a re-save updates it. */
+private fun rowId(row: ExitRow): String {
+    val existing = row.key.split("|")
+    val day = existing.getOrNull(0) ?: ""
+    val origin = existing.getOrNull(1) ?: ""
+    val plate = existing.getOrNull(2) ?: ""
+    if (origin == "mv") return "rm_mv_$plate"
+    return "rm_${day}_${origin}_$plate".replace(" ", "")
+}
+
+@Composable
+private fun TableLine(
+    rep: String,
+    vehicle: String,
+    client: String,
+    destination: String,
+    depart: String,
+    ret: String,
+    qty: String,
+    done: String,
+    header: Boolean,
+    shaded: Boolean,
+    warning: String,
+    onTick: (() -> Unit)?,
+    onClick: (() -> Unit)?
+) {
+    val bg = when {
+        header -> MaterialTheme.colorScheme.surfaceVariant
+        shaded -> Color(0xFFDCFCE7)
+        else -> Color.Transparent
     }
-    return when {
-        matches.isEmpty() -> "مفيش تقفيل مطابق"
-        matches.size > 1 -> "أكتر من تقفيل"
-        else -> fmt(matches.first().third) + " كجم"
+    val rowModifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    Row(
+        Modifier
+            .background(bg)
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .then(rowModifier),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Cell(rep + if (warning.isNotBlank() && !header) " ⚠" else "", 108.dp, header, warning)
+        Cell(vehicle, 88.dp, header, "")
+        Cell(client, 104.dp, header, "")
+        Cell(destination, 104.dp, header, "")
+        Cell(depart, 62.dp, header, "")
+        Cell(ret, 62.dp, header, "")
+        Cell(qty, 86.dp, header, "")
+        Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) {
+            if (header) {
+                Text(done, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            } else if (onTick != null) {
+                TextButton(onClick = onTick, contentPadding = PaddingValues(0.dp)) {
+                    Text(done.ifBlank { "☐" }, fontSize = 14.sp)
+                }
+            }
+        }
     }
+}
+
+@Composable
+private fun Cell(text: String, width: androidx.compose.ui.unit.Dp, header: Boolean, warning: String) {
+    Text(
+        text,
+        modifier = Modifier.width(width).padding(horizontal = 4.dp),
+        fontSize = if (header) 11.sp else 12.sp,
+        fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
+        color = if (warning.isNotBlank() && !header) Color(0xFFB45309) else MaterialTheme.colorScheme.onSurface
+    )
+}
+
+@Composable
+private fun ReturnEditDialog(
+    row: ExitRow,
+    note: ExitNote,
+    onDismiss: () -> Unit,
+    onSave: (ExitNote) -> Unit
+) {
+    var ret by remember { mutableStateOf(note.returnTime.ifBlank { row.returnTime }) }
+    var client by remember { mutableStateOf(note.client.ifBlank { row.client }) }
+    var qty by remember { mutableStateOf(note.qty.ifBlank { row.receivedQty }) }
+    var done by remember { mutableStateOf(note.done || row.done) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(row.repName.ifBlank { "حركة مندوب" }) },
+        text = {
+            Column {
+                Text(
+                    "الكمية المستلمة والعميل من تقفيل اليوم. عدّلهم هنا لو المطابقة غلط — التعديل ده للجدول بس.",
+                    style = MaterialTheme.typography.labelSmall
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = ret,
+                    onValueChange = { ret = it },
+                    label = { Text("رجع الساعة كام") },
+                    placeholder = { Text("19:47") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = client,
+                    onValueChange = { client = it },
+                    label = { Text("العميل") },
+                    singleLine = true
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedTextField(
+                    value = qty,
+                    onValueChange = { qty = it },
+                    label = { Text("الكمية المستلمة") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                Spacer(Modifier.height(6.dp))
+                TextButton(onClick = { done = !done }) {
+                    Text(if (done) "✓ تم" else "☐ مش تم")
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(
+                    note.copy(
+                        returnTime = ret.trim(),
+                        client = client.trim(),
+                        qty = qty.trim(),
+                        done = done
+                    )
+                )
+            }) { Text("حفظ", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
+    )
 }
 
 @Composable
