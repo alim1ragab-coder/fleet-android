@@ -13,6 +13,7 @@ data class Closing(
     val repName: String,
     val client: String,
     val vehicle: String,
+    val ordered: Double,
     val received: Double
 )
 
@@ -26,10 +27,11 @@ data class ExitRow(
     val key: String,
     val repName: String,
     val vehicle: String,
-    val client: String,
     val destination: String,
     val departTime: String,
     val returnTime: String,
+    val client: String,
+    val orderedQty: String,
     val receivedQty: String,
     val done: Boolean,
     val warning: String
@@ -40,15 +42,17 @@ data class ExitNote(
     val returnTime: String = "",
     val done: Boolean = false,
     val client: String = "",
+    val orderedQty: String = "",
     val qty: String = ""
 ) {
     val isEmpty: Boolean
-        get() = returnTime.isBlank() && !done && client.isBlank() && qty.isBlank()
+        get() = returnTime.isBlank() && !done && client.isBlank() && qty.isBlank() && orderedQty.isBlank()
 
     fun toJson(): JSONObject = JSONObject()
         .put("returnTime", returnTime)
         .put("done", done)
         .put("client", client)
+        .put("orderedQty", orderedQty)
         .put("qty", qty)
 
     companion object {
@@ -56,6 +60,7 @@ data class ExitNote(
             returnTime = o.optString("returnTime", ""),
             done = o.optBoolean("done", false),
             client = o.optString("client", ""),
+            orderedQty = o.optString("orderedQty", ""),
             qty = o.optString("qty", "")
         )
     }
@@ -115,55 +120,86 @@ object ExitTable {
         closings: List<Closing>,
         notes: Map<String, ExitNote>
     ): List<ExitRow> {
+        // The day is the closing's own date, so a movement belongs to the day تقفيل اليوم recorded.
         val dayClosings = closings.filter { it.date == day }
         val rows = mutableListOf<ExitRow>()
-        val usedMovementIds = mutableSetOf<String>()
+        val matchedDispatches = mutableSetOf<String>()
+        val usedMovements = mutableSetOf<String>()
 
-        dispatches.forEach { dispatch ->
-            val vehicles = if (dispatch.plate.isNotBlank()) listOf(dispatch.plate) else listOf("")
-            vehicles.forEach { plate ->
-                val key = "$day|${dispatch.id}|$plate"
-                val note = notes[key] ?: ExitNote()
-                val vehicleLabel = listOf(dispatch.vehicleType, plate)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" ")
-                val match = matchClosing(dayClosings, dispatch.repName, plate, dispatch.routeTo)
-                rows.add(
-                    ExitRow(
-                        key = key,
-                        repName = dispatch.repName,
-                        vehicle = vehicleLabel,
-                        client = note.client.ifBlank { match.client },
-                        destination = dispatch.routeTo,
-                        departTime = clockOf(dispatch.createdAt),
-                        returnTime = note.returnTime.ifBlank { returnFrom(movements, dispatch.repName, plate, usedMovementIds) },
-                        receivedQty = note.qty.ifBlank { match.qty },
-                        done = note.done,
-                        warning = if (note.client.isNotBlank() || note.qty.isNotBlank()) match.warning else match.warning
-                    )
-                )
+        dayClosings.forEachIndexed { index, closing ->
+            val dispatch = dispatches.firstOrNull {
+                sameRep(it.repName, closing.repName) && vehicleMatches(it.plate, closing.vehicle)
             }
+            dispatch?.let { matchedDispatches.add(it.id) }
+            val movement = movements.firstOrNull {
+                it.day == day && it.returnTime.isNotBlank() && sameRep(it.repName, closing.repName) &&
+                    vehicleMatches(it.vehicles.joinToString(" "), closing.vehicle)
+            }
+            movement?.let { usedMovements.add(it.id) }
+
+            val key = "$day|cl|$index|${closing.client}"
+            val note = notes[key] ?: ExitNote()
+            rows.add(
+                ExitRow(
+                    key = key,
+                    repName = closing.repName,
+                    vehicle = listOf(dispatch?.vehicleType ?: "", closing.vehicle.ifBlank { dispatch?.plate ?: "" })
+                        .filter { it.isNotBlank() }.joinToString(" "),
+                    destination = dispatch?.routeTo ?: "",
+                    departTime = dispatch?.let { clockOf(it.createdAt) } ?: "",
+                    returnTime = note.returnTime.ifBlank { movement?.returnTime ?: "" },
+                    client = note.client.ifBlank { closing.client },
+                    orderedQty = note.orderedQty.ifBlank { if (closing.ordered > 0) fmt(closing.ordered) else "" },
+                    receivedQty = note.qty.ifBlank { if (closing.received > 0) fmt(closing.received) else "" },
+                    done = note.done,
+                    warning = if (dispatch == null) "مفيش تحرك مطابق" else ""
+                )
+            )
         }
 
-        // A dictation that never had a dispatch row still belongs in the table: his words are kept.
-        movements.filter { it.day == day && it.id !in usedMovementIds }.forEach { movement ->
+        // A dispatch with no closing that day still belongs in the table: the vehicle did move.
+        dispatches.filter { it.id !in matchedDispatches }.forEach { dispatch ->
+            val key = "$day|dp|${dispatch.id}|${dispatch.plate}"
+            val note = notes[key] ?: ExitNote()
+            val movement = movements.firstOrNull {
+                it.day == day && it.returnTime.isNotBlank() && sameRep(it.repName, dispatch.repName) &&
+                    vehicleMatches(it.vehicles.joinToString(" "), dispatch.plate)
+            }
+            movement?.let { usedMovements.add(it.id) }
+            rows.add(
+                ExitRow(
+                    key = key,
+                    repName = dispatch.repName,
+                    vehicle = listOf(dispatch.vehicleType, dispatch.plate).filter { it.isNotBlank() }.joinToString(" "),
+                    destination = dispatch.routeTo,
+                    departTime = clockOf(dispatch.createdAt),
+                    returnTime = note.returnTime.ifBlank { movement?.returnTime ?: "" },
+                    client = note.client,
+                    orderedQty = note.orderedQty,
+                    receivedQty = note.qty,
+                    done = note.done,
+                    warning = "مفيش تقفيل مطابق"
+                )
+            )
+        }
+
+        // A line he entered himself, from dictation or from scratch, for this day.
+        movements.filter { it.day == day && it.id !in usedMovements }.forEach { movement ->
             val key = "$day|mv|${movement.id}"
             val note = notes[key] ?: ExitNote()
-            val match = matchClosing(dayClosings, movement.repName, movement.vehicles.firstOrNull() ?: "", "")
             rows.add(
                 ExitRow(
                     key = key,
                     repName = movement.repName,
                     vehicle = movement.vehicles.joinToString(" + "),
-                    client = note.client.ifBlank { movement.client.ifBlank { match.client } },
                     destination = "",
                     departTime = movement.departTime,
                     returnTime = note.returnTime.ifBlank { movement.returnTime },
-                    receivedQty = note.qty.ifBlank {
-                        if (movement.qty > 0) movement.qty.toString() else match.qty
-                    },
+                    client = note.client.ifBlank { movement.client },
+                    orderedQty = note.orderedQty,
+                    receivedQty = note.qty.ifBlank { if (movement.qty > 0) fmt(movement.qty) else "" },
                     done = note.done,
-                    warning = if (movement.client.isNotBlank()) "" else match.warning
+                    warning = if (movement.client.isBlank()) "مفيش تقفيل مطابق" else ""
                 )
             )
         }
@@ -171,46 +207,10 @@ object ExitTable {
         return rows
     }
 
-    private data class Match(val client: String, val qty: String, val warning: String)
-
-    private fun matchClosing(closings: List<Closing>, repName: String, plate: String, destination: String): Match {
-        if (repName.isBlank()) return Match("", "", "محتاج اسم المندوب")
-        val forRep = closings.filter { sameRep(it.repName, repName) }
-        if (forRep.isEmpty()) return Match("", "", "مفيش تقفيل مطابق")
-        val narrowed = if (plate.isNotBlank()) {
-            val byVehicle = forRep.filter { it.vehicle.isNotBlank() && it.vehicle.contains(plate) }
-            if (byVehicle.isNotEmpty()) byVehicle else forRep
-        } else {
-            forRep
-        }
-        val byPlace = if (destination.isNotBlank()) {
-            narrowed.filter { it.client.contains(destination) || destination.contains(it.client) }
-        } else {
-            emptyList()
-        }
-        val candidates = if (byPlace.size == 1) byPlace else narrowed
-        return when {
-            candidates.size == 1 -> Match(candidates.first().client, fmt(candidates.first().received), "")
-            candidates.isEmpty() -> Match("", "", "مفيش تقفيل مطابق")
-            else -> Match("", "", "أكتر من تقفيل مطابق")
-        }
-    }
-
-    /** The return time he already said for this rep and vehicle, so nothing he said is lost. */
-    private fun returnFrom(
-        movements: List<Movement>,
-        repName: String,
-        plate: String,
-        used: MutableSet<String>
-    ): String {
-        if (repName.isBlank()) return ""
-        val found = movements.firstOrNull { movement ->
-            movement.returnTime.isNotBlank() &&
-                sameRep(movement.repName, repName) &&
-                (plate.isBlank() || movement.vehicles.any { it.contains(plate) })
-        } ?: return ""
-        used.add(found.id)
-        return found.returnTime
+    private fun vehicleMatches(a: String, b: String): Boolean {
+        if (b.isBlank()) return true
+        if (a.isBlank()) return false
+        return normalizeArabic(a).contains(normalizeArabic(b)) || normalizeArabic(b).contains(normalizeArabic(a))
     }
 
     private fun sameRep(a: String, b: String): Boolean {
@@ -243,6 +243,7 @@ object ExitTable {
                     repName = row.optString("repName", ""),
                     client = row.optString("client", ""),
                     vehicle = row.optString("vehicle", ""),
+                    ordered = row.optString("orderQty", "0").toDoubleOrNull() ?: 0.0,
                     received = row.optString("receivedQty", "0").toDoubleOrNull() ?: 0.0
                 )
             )
