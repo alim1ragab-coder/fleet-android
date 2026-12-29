@@ -308,9 +308,13 @@ fun RepExitScreen(store: Store, onBack: () -> Unit) {
         AddMovementDialog(
             onDismiss = { adding = false },
             onAdd = { movement ->
-                MovementStore.add(context, movement.copy(day = day))
+                if (ExitTable.isRestaurant(movement.rawText) || ExitTable.isRestaurant(movement.client)) {
+                    status = "الوجهة فيها «مطاعم» — الحركة دي مش بتظهر في حركات المناديب."
+                } else {
+                    MovementStore.add(context, movement.copy(day = day))
+                    movements = MovementStore.load(context)
+                }
                 adding = false
-                movements = MovementStore.load(context)
             },
             defaultName = store.name,
             defaultPhone = store.phone
@@ -321,7 +325,13 @@ fun RepExitScreen(store: Store, onBack: () -> Unit) {
         PasteListDialog(
             onDismiss = { pasting = false },
             onAdd = { list ->
-                list.forEach { MovementStore.add(context, it.copy(day = day)) }
+                val kept = list.filterNot {
+                    ExitTable.isRestaurant(it.rawText) || ExitTable.isRestaurant(it.client)
+                }
+                kept.forEach { MovementStore.add(context, it.copy(day = day)) }
+                if (kept.size < list.size) {
+                    status = "اتشالت ${list.size - kept.size} حركة وجهتها فيها «مطاعم» — مش بتظهر في حركات المناديب."
+                }
                 pasting = false
                 movements = MovementStore.load(context)
             },
