@@ -90,7 +90,8 @@ private val SERVICES = listOf(
 @Composable
 fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit, onOpenBascule: () -> Unit = {},
     onOpenTrip: () -> Unit = {},
-    onOpenExtra: () -> Unit = {}) {
+    onOpenExtra: () -> Unit = {},
+    onOpenRepExit: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -169,6 +170,14 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
             )
             Spacer(Modifier.height(8.dp))
             WideTile(
+                title = "تفاصيل خروج المناديب",
+                subtitle = "تسجيل الخروج والعودة بالصوت أو بالكتابة، ومقارنة الكمية بالتقفيل",
+                background = Color(0xFFEFF6FF),
+                border = Color(0xFF93C5FD),
+                onClick = { onOpenRepExit() }
+            )
+            Spacer(Modifier.height(8.dp))
+            WideTile(
                 title = "تحليلات المناديب",
                 subtitle = "كل تحليل عمله المندوب، مشارك أو مش مشارك، خلال فترة تختارها",
                 background = Color(0xFFFDF2F6),
@@ -204,6 +213,8 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
             Spacer(Modifier.height(8.dp))
         }
 
+        Spacer(Modifier.height(8.dp))
+        BubbleCard(context)
         Spacer(Modifier.height(8.dp))
         DeviceCard(
             tracking = tracking,
