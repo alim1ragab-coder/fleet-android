@@ -41,9 +41,9 @@ class ReminderReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(context, FleetApp.CHANNEL_REMINDER)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("لسه مسجلتش النهاردة؟")
-            .setContentText("افتح البرنامج وسجّل رحلات اليوم قبل ما يقفل.")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText("لسه مسجلتش النهاردة؟ افتح البرنامج وسجّل رحلات اليوم قبل ما يقفل.")
             .setStyle(NotificationCompat.BigTextStyle().bigText("افتح البرنامج وسجّل رحلات اليوم قبل ما يقفل."))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
