@@ -140,7 +140,7 @@ object ExitTable {
             if (dispatch == null && normalizeArabic(closing.repName) in restaurantReps) return@forEachIndexed
             dispatch?.let { matchedDispatches.add(it.id) }
             val movement = movements.firstOrNull {
-                it.day == day && it.returnTime.isNotBlank() && !isRestaurant(it.rawText) && !isRestaurant(it.client) &&
+                it.day == day && it.returnTime.isNotBlank() && !isRestaurant(it.rawText) &&
                     sameRep(it.repName, closing.repName) && vehicleMatches(it.vehicles.joinToString(" "), closing.vehicle)
             }
             movement?.let { usedMovements.add(it.id) }
@@ -170,7 +170,7 @@ object ExitTable {
             val key = "$day|dp|${dispatch.id}|${dispatch.plate}"
             val note = notes[key] ?: ExitNote()
             val movement = movements.firstOrNull {
-                it.day == day && it.returnTime.isNotBlank() && !isRestaurant(it.rawText) && !isRestaurant(it.client) &&
+                it.day == day && it.returnTime.isNotBlank() && !isRestaurant(it.rawText) &&
                     sameRep(it.repName, dispatch.repName) && vehicleMatches(it.vehicles.joinToString(" "), dispatch.plate)
             }
             movement?.let { usedMovements.add(it.id) }
@@ -193,7 +193,7 @@ object ExitTable {
 
         // A line he entered himself, from dictation or from scratch, for this day.
         movements.filter {
-            it.day == day && it.id !in usedMovements && !isRestaurant(it.rawText) && !isRestaurant(it.client)
+            it.day == day && it.id !in usedMovements && !isRestaurant(it.rawText)
         }.forEach { movement ->
             val key = "$day|mv|${movement.id}"
             val note = notes[key] ?: ExitNote()
@@ -220,7 +220,8 @@ object ExitTable {
     /** A destination that mentions مطاعم, whatever the spelling, never enters this table. */
     fun isRestaurant(destination: String): Boolean {
         if (destination.isBlank()) return false
-        return normalizeArabic(destination).contains(normalizeArabic("مطاعم"))
+        val text = normalizeArabic(destination)
+        return text.contains(normalizeArabic("مطاعم")) || text.contains(normalizeArabic("مطعم"))
     }
 
     private fun vehicleMatches(a: String, b: String): Boolean {
