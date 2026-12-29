@@ -422,7 +422,14 @@ private fun NumberField2(label: String, value: String, onChange: (String) -> Uni
     )
 }
 
-data class ClosingRow(val client: String, val received: Double, val order: Double, val vehicle: String, val date: String)
+data class ClosingRow(
+    val client: String,
+    val received: Double,
+    val order: Double,
+    val vehicle: String,
+    val date: String,
+    val repName: String = ""
+)
 
 private fun parseCached(raw: String): List<String> {
     val out = mutableListOf<String>()
