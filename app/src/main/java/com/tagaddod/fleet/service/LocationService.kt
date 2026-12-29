@@ -150,8 +150,9 @@ class LocationService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, FleetApp.CHANNEL_TRACKING)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle(getString(R.string.tracking_title))
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(getString(R.string.app_name))
+            .setSubText(getString(R.string.tracking_title))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
