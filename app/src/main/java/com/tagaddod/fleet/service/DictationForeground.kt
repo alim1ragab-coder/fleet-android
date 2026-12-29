@@ -30,9 +30,9 @@ class DictationForeground : Service() {
             )
         }
         val notification: Notification = NotificationCompat.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_launcher)
-            .setContentTitle("بيسمع دلوقتي")
-            .setContentText("اتكلم — الحركة بتتحفظ لوحدها.")
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText("بيسمع دلوقتي — اتكلم، الحركة بتتحفظ لوحدها.")
             .setOngoing(true)
             .build()
         val type = if (Build.VERSION.SDK_INT >= 30) {
