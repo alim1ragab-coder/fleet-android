@@ -520,4 +520,71 @@ object Api {
         if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر حفظ التسوية."))
     }
 
+    /** One row of the Analyses sheet, the shape the supervisor's analytics screen reads. */
+    data class AnalysisRow(
+        val id: String,
+        val repName: String,
+        val ownerPhone: String,
+        val date: String,
+        val clientName: String,
+        val vehicleType: String,
+        val waterPct: Double,
+        val sedimentPct: Double,
+        val acidPct: Double,
+        val deductionPerTon: Double,
+        val sharedAt: String
+    ) {
+        val shared: Boolean get() = sharedAt.isNotBlank() && sharedAt != "null"
+    }
+
+    /**
+     * Every analysis in a period, shared or not, from `list_analyses`. The rows come under
+     * `data.analyses`; older server builds answer with `analyses`, `rows` or a bare array, so all
+     * of those are read rather than failing the screen.
+     */
+    fun listAnalyses(token: String, from: String, to: String): List<AnalysisRow> {
+        val payload = JSONObject().put("from", from).put("to", to)
+        val res = call("list_analyses", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تحميل التحليلات."))
+        }
+        val data = res.optJSONObject("data")
+        val array = data?.optJSONArray("analyses")
+            ?: res.optJSONArray("analyses")
+            ?: data?.optJSONArray("rows")
+            ?: res.optJSONArray("rows")
+            ?: res.optJSONArray("data")
+            ?: org.json.JSONArray()
+        val out = ArrayList<AnalysisRow>(array.length())
+        for (i in 0 until array.length()) {
+            val row = array.optJSONObject(i) ?: continue
+            out.add(
+                AnalysisRow(
+                    id = text(row, "id"),
+                    repName = text(row, "repName").ifBlank { text(row, "rep") },
+                    ownerPhone = text(row, "ownerPhone"),
+                    date = text(row, "date"),
+                    clientName = text(row, "clientName").ifBlank { text(row, "client") },
+                    vehicleType = text(row, "vehicleType").ifBlank { text(row, "vehicle") },
+                    waterPct = number(row, "waterPct"),
+                    sedimentPct = number(row, "sedimentPct"),
+                    acidPct = number(row, "acidPct"),
+                    deductionPerTon = number(row, "deductionPerTon"),
+                    sharedAt = text(row, "sharedAt")
+                )
+            )
+        }
+        return out
+    }
+
+    private fun text(row: JSONObject, key: String): String {
+        val raw = row.optString(key, "")
+        return if (raw == "null") "" else raw.trim()
+    }
+
+    private fun number(row: JSONObject, key: String): Double {
+        val raw = text(row, key)
+        return raw.toDoubleOrNull() ?: row.optDouble(key, 0.0)
+    }
+
 }
