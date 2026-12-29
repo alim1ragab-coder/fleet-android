@@ -19,6 +19,7 @@ data class RepMovementRow(
     val destination: String,
     val departTime: String,
     val returnTime: String,
+    val orderedQty: String,
     val receivedQty: String,
     val done: Boolean,
     val createdAt: String,
@@ -33,6 +34,7 @@ data class RepMovementRow(
         .put("destination", destination)
         .put("departTime", departTime)
         .put("returnTime", returnTime)
+        .put("orderedQty", orderedQty)
         .put("receivedQty", receivedQty)
         .put("done", done)
         .put("createdAt", createdAt)
@@ -47,6 +49,7 @@ data class RepMovementRow(
             destination = o.optString("destination", ""),
             departTime = o.optString("departTime", ""),
             returnTime = o.optString("returnTime", ""),
+            orderedQty = o.optString("orderedQty", ""),
             receivedQty = o.optString("receivedQty", ""),
             done = o.optBoolean("done", false),
             createdAt = o.optString("createdAt", ""),
