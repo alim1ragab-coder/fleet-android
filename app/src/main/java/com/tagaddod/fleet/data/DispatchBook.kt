@@ -22,11 +22,16 @@ data class DispatchRecord(
     val hasData: Boolean
         get() = plate.isNotBlank() || driverName.isNotBlank() || routeFrom.isNotBlank() || routeTo.isNotBlank()
 
-    /** `type|plate|from|to|driver|driverPhone|hasRep|repName|repPhone` */
+    /** `type|plate|from|to|driver|driverPhone|hasRep|repName|repPhone`, text normalised
+     *  the way the web app does it before comparing, so a stray double space or a
+     *  different case does not make the same movement look new. */
     fun fingerprint(): String = listOf(
-        vehicleType, plate, routeFrom, routeTo, driverName, normalizePhone(driverPhone),
-        repName.isNotBlank().toString(), repName, normalizePhone(repPhone)
+        norm(vehicleType), norm(plate), norm(routeFrom), norm(routeTo), norm(driverName),
+        normalizePhone(driverPhone), norm(repName).isNotBlank().toString(), norm(repName),
+        normalizePhone(repPhone)
     ).joinToString("|")
+
+    private fun norm(value: String): String = value.trim().replace(Regex("\\s+"), " ").lowercase()
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
