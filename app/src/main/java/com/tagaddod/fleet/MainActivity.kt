@@ -20,6 +20,7 @@ import com.tagaddod.fleet.ui.AnalysisScreen
 import com.tagaddod.fleet.ui.BasculeScreen
 import com.tagaddod.fleet.ui.ExtraDayScreen
 import com.tagaddod.fleet.ui.NewTripScreen
+import com.tagaddod.fleet.ui.RecordsScreen
 import com.tagaddod.fleet.ui.RepExitScreen
 import com.tagaddod.fleet.ui.DailyClosingScreen
 import com.tagaddod.fleet.ui.DispatchScreen
@@ -54,7 +55,9 @@ class MainActivity : ComponentActivity() {
                     if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
                 }
 
-                if (signedIn && screen == "dispatch") {
+                if (signedIn && screen == "records") {
+                    RecordsScreen(store = store, onBack = { screen = "home" })
+                } else if (signedIn && screen == "dispatch") {
                     DispatchScreen(store = store, onBack = { screen = "home" })
                 } else if (signedIn && screen == "locations") {
                     LocationsScreen(store = store, onBack = { screen = "home" })
@@ -80,6 +83,7 @@ class MainActivity : ComponentActivity() {
                         onOpenTrip = { screen = "trip" },
                         onOpenExtra = { screen = "extra" },
                         onOpenRepExit = { screen = "repexit" },
+                        onOpenRecords = { screen = "records" },
                         onOpenDispatch = { screen = "dispatch" },
                         onOpenLocations = { screen = "locations" }
                     )
