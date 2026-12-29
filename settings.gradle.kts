@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "FleetTagaddod"
 include(":app")
+include(":webapp")
