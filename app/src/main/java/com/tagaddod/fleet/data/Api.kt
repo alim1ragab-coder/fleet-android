@@ -692,7 +692,7 @@ object Api {
         try {
             val res2 = call("list_app_opens", JSONObject().put("hours", 48), token, 30000)
             val payload = res2.optJSONObject("data") ?: res2
-            val array = payload.optJSONArray("opens") ?: payload.optJSONArray("rows") ?: res2.optJSONArray("opens")
+            val array = res2.optJSONArray("opens") ?: payload.optJSONArray("opens") ?: payload.optJSONArray("rows")
             if (array != null) {
                 for (i in 0 until array.length()) {
                     val row = array.optJSONObject(i) ?: continue
@@ -716,7 +716,7 @@ object Api {
 
     /** بدل السفر الافتراضي, written to Settings.defaultAllowance. */
     fun setAllowance(token: String, value: Double): Boolean {
-        val res = call("set_allowance", JSONObject().put("value", value), token, 30000)
+        val res = call("set_allowance", JSONObject().put("allowance", value), token, 30000)
         if (!res.optBoolean("ok", false)) {
             throw ApiException(res.optString("error", "تعذر حفظ البدل."))
         }
@@ -724,7 +724,9 @@ object Api {
     }
 
     fun addAccount(token: String, name: String, phone: String, role: String): Boolean {
-        val payload = JSONObject().put("name", name).put("phone", phone).put("role", role)
+        // The script only knows two roles, and anything else quietly becomes a rep.
+        val scriptRole = if (role == "مشرف" || role == "admin") "admin" else "rep"
+        val payload = JSONObject().put("name", name).put("phone", phone).put("role", scriptRole)
         val res = call("add_account", payload, token, 30000)
         if (!res.optBoolean("ok", false)) {
             throw ApiException(res.optString("error", "تعذر إضافة الحساب."))
@@ -732,9 +734,9 @@ object Api {
         return true
     }
 
-    /** Both destructive actions ask for the supervisor's own PIN at the moment they run. */
-    fun resetPassword(token: String, phone: String, adminPin: String): Boolean {
-        val payload = JSONObject().put("phone", phone).put("pin", adminPin)
+    /** Wipes the password and revokes the sessions; the person registers again from the web. */
+    fun resetPassword(token: String, phone: String): Boolean {
+        val payload = JSONObject().put("phone", phone)
         val res = call("reset_password", payload, token, 30000)
         if (!res.optBoolean("ok", false)) {
             throw ApiException(res.optString("error", "تعذر تصفير الرقم السري."))
@@ -742,8 +744,8 @@ object Api {
         return true
     }
 
-    fun deleteAccount(token: String, phone: String, adminPin: String): Boolean {
-        val payload = JSONObject().put("phone", phone).put("pin", adminPin)
+    fun deleteAccount(token: String, phone: String): Boolean {
+        val payload = JSONObject().put("phone", phone)
         val res = call("delete_account", payload, token, 30000)
         if (!res.optBoolean("ok", false)) {
             throw ApiException(res.optString("error", "تعذر حذف الحساب."))
