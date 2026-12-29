@@ -80,8 +80,9 @@ fun DispatchScreen(store: Store, onBack: () -> Unit) {
         val to = block.routeTo.trim()
         when {
             from.isNotBlank() && to.isNotBlank() -> lines.add("من $from إلى $to")
-            from.isNotBlank() -> lines.add("من $from")
-            to.isNotBlank() -> lines.add("إلى $to")
+            // Same as the web app: with only one side filled it prints the bare place name.
+            from.isNotBlank() -> lines.add(from)
+            to.isNotBlank() -> lines.add(to)
         }
         lines.add("سائق: ${block.driverName.trim()}")
         lines.add("هاتف: ${withLeadingZero(block.driverPhone)}")
