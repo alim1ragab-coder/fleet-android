@@ -94,6 +94,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
     onOpenRepExit: () -> Unit = {},
     onOpenRecords: () -> Unit = {},
     onOpenSettlement: () -> Unit = {},
+    onOpenAnalyses: () -> Unit = {},
     onOpenDispatch: () -> Unit = {},
     onOpenLocations: () -> Unit = {}) {
     val context = LocalContext.current
@@ -186,7 +187,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                 subtitle = "كل تحليل عمله المندوب، مشارك أو مش مشارك، خلال فترة تختارها",
                 background = Color(0xFFFDF2F6),
                 border = Color(0xFFE7A9BE),
-                onClick = { soon = "تحليلات المناديب" }
+                onClick = { onOpenAnalyses() }
             )
         }
 
