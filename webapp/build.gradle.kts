@@ -1,3 +1,6 @@
+import java.io.File
+import java.net.URI
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -11,31 +14,35 @@ val keyStorePath = System.getenv("KEYSTORE_PATH")
 val keyStoreFile = if (keyStorePath != null) file(keyStorePath) else null
 val useUploadKey = keyStoreFile != null && keyStoreFile.exists()
 
-// The published web build lives in the repo, split into parts under webapp/bundle/
-// because GitHub's web upload refuses a single file this size. The parts are joined
-// back into one tar.gz and unpacked into the APK's assets at build time, so neither
-// the build nor the app needs a network.
-val bundleParts = fileTree("bundle") { include("web-bundle.tar.gz.part*") }.files.sortedBy { it.name }
+// The published web build is fetched from the live site at build time and packed into
+// the APK's assets, so the app ships the running site exactly as published and needs no
+// network to start. web-assets.txt pins every file: <url> <path inside assets/web>.
+val webAssetsList = file("web-assets.txt")
 
-val joinedBundle = layout.buildDirectory.file("joined/web-bundle.tar.gz")
-
-val joinWebBundle = tasks.register("joinWebBundle") {
-    inputs.files(bundleParts)
-    outputs.file(joinedBundle)
+val downloadWebAssets = tasks.register("downloadWebAssets") {
+    val outDir = layout.buildDirectory.dir("webassets/web")
+    inputs.file(webAssetsList)
+    outputs.dir(outDir)
     doLast {
-        require(bundleParts.isNotEmpty()) { "webapp/bundle/web-bundle.tar.gz.part* is missing: the wrapper has no web build to ship" }
-        val out = joinedBundle.get().asFile
-        out.parentFile.mkdirs()
-        out.outputStream().use { sink ->
-            bundleParts.forEach { part -> part.inputStream().use { it.copyTo(sink) } }
-        }
+        require(webAssetsList.exists()) { "webapp/web-assets.txt is missing: the wrapper has no web build to ship" }
+        val root = outDir.get().asFile
+        root.deleteRecursively()
+        root.mkdirs()
+        var fetched = 0
+        webAssetsList.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .forEach { line ->
+                val parts = line.split(Regex("\\s+"), 2)
+                val uri = URI(parts[0])
+                val target = File(root, if (parts.size > 1) parts[1] else uri.path.trimStart('/'))
+                target.parentFile.mkdirs()
+                uri.toURL().openStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                fetched++
+            }
+        require(fetched > 0) { "webapp/web-assets.txt lists no files" }
+        logger.lifecycle("webapp: fetched $fetched web files from the live site")
     }
-}
-
-val unpackWebBundle = tasks.register<Copy>("unpackWebBundle") {
-    dependsOn(joinWebBundle)
-    from(tarTree(resources.gzip(joinedBundle.get().asFile)))
-    into(layout.buildDirectory.dir("webassets/web"))
 }
 
 android {
@@ -87,9 +94,9 @@ android {
     }
 }
 
-// The unpacked assets must exist before the merge step copies them into the APK.
+// The assets must be on disk before the merge step copies them into the APK.
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
-    dependsOn(unpackWebBundle)
+    dependsOn(downloadWebAssets)
 }
 
 dependencies {
