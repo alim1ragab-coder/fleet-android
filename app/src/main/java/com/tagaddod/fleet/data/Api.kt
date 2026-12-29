@@ -637,4 +637,118 @@ object Api {
         return true
     }
 
+    /** One account as إدارة النظام lists it. */
+    data class AccountRow(
+        val name: String,
+        val phone: String,
+        val role: String,
+        val lastSeenAt: String,
+        val hasPin: Boolean
+    )
+
+    /** One row of the opens log: who, when, and how accurate the fix was. */
+    data class OpenRow(
+        val name: String,
+        val phone: String,
+        val at: String,
+        val accuracy: Double
+    )
+
+    data class AdminData(
+        val accounts: List<AccountRow>,
+        val defaultAllowance: Double,
+        val opens: List<OpenRow>,
+        val syncLine: String
+    )
+
+    /** Everything إدارة النظام shows, in one pull plus the opens log. */
+    fun adminData(token: String): AdminData {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تحميل إدارة النظام."))
+        }
+        val data = res.optJSONObject("data") ?: JSONObject()
+        val accounts = mutableListOf<AccountRow>()
+        data.optJSONArray("accounts")?.let { array ->
+            for (i in 0 until array.length()) {
+                val row = array.optJSONObject(i) ?: continue
+                val pin = row.optString("pinHash", row.optString("pin", ""))
+                accounts.add(
+                    AccountRow(
+                        name = row.optString("name", ""),
+                        phone = row.optString("phone", ""),
+                        role = row.optString("role", ""),
+                        lastSeenAt = row.optString("lastSeenAt", ""),
+                        hasPin = pin.isNotBlank() && pin != "null"
+                    )
+                )
+            }
+        }
+        val settings = data.optJSONObject("settings") ?: JSONObject()
+        val allowance = settings.optString("defaultAllowance", "0").toDoubleOrNull()
+            ?: settings.optDouble("defaultAllowance", 0.0)
+
+        val opens = mutableListOf<OpenRow>()
+        try {
+            val res2 = call("list_app_opens", JSONObject().put("hours", 48), token, 30000)
+            val payload = res2.optJSONObject("data") ?: res2
+            val array = payload.optJSONArray("opens") ?: payload.optJSONArray("rows") ?: res2.optJSONArray("opens")
+            if (array != null) {
+                for (i in 0 until array.length()) {
+                    val row = array.optJSONObject(i) ?: continue
+                    opens.add(
+                        OpenRow(
+                            name = row.optString("name", ""),
+                            phone = row.optString("phone", ""),
+                            at = row.optString("at", row.optString("openedAt", "")),
+                            accuracy = row.optString("accuracy", "0").toDoubleOrNull()
+                                ?: row.optDouble("accuracy", 0.0)
+                        )
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            // The log is the one section that can be missing without stopping the screen.
+        }
+        val count = data.optInt("tripCount", 0)
+        return AdminData(accounts, allowance, opens, "$count رحلة على السيرفر")
+    }
+
+    /** بدل السفر الافتراضي, written to Settings.defaultAllowance. */
+    fun setAllowance(token: String, value: Double): Boolean {
+        val res = call("set_allowance", JSONObject().put("value", value), token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر حفظ البدل."))
+        }
+        return true
+    }
+
+    fun addAccount(token: String, name: String, phone: String, role: String): Boolean {
+        val payload = JSONObject().put("name", name).put("phone", phone).put("role", role)
+        val res = call("add_account", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر إضافة الحساب."))
+        }
+        return true
+    }
+
+    /** Both destructive actions ask for the supervisor's own PIN at the moment they run. */
+    fun resetPassword(token: String, phone: String, adminPin: String): Boolean {
+        val payload = JSONObject().put("phone", phone).put("pin", adminPin)
+        val res = call("reset_password", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تصفير الرقم السري."))
+        }
+        return true
+    }
+
+    fun deleteAccount(token: String, phone: String, adminPin: String): Boolean {
+        val payload = JSONObject().put("phone", phone).put("pin", adminPin)
+        val res = call("delete_account", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر حذف الحساب."))
+        }
+        return true
+    }
+
 }
