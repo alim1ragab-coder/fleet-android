@@ -79,7 +79,8 @@ object Api {
                     received = row.optString("receivedQty", "0").toDoubleOrNull() ?: 0.0,
                     order = row.optString("orderQty", "0").toDoubleOrNull() ?: 0.0,
                     vehicle = row.optString("vehicle", ""),
-                    date = row.optString("date", "")
+                    date = row.optString("date", ""),
+                    repName = row.optString("repName", "")
                 )
             )
         }
