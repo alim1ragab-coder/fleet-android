@@ -41,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tagaddod.fleet.data.Api
@@ -102,23 +101,25 @@ fun AdminScreen(store: Store, onBack: () -> Unit) {
 
     LaunchedEffect(Unit) { pull() }
 
-    fun run(action: Ask, pin: String) {
+    fun run(action: Ask) {
         val token = store.token ?: return
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     when (action) {
-                        is Ask.Reset -> Api.resetPassword(token, action.account.phone, pin)
-                        is Ask.Delete -> Api.deleteAccount(token, action.account.phone, pin)
+                        is Ask.Reset -> Api.resetPassword(token, action.account.phone)
+                        is Ask.Delete -> Api.deleteAccount(token, action.account.phone)
                     }
                 }
                 note = when (action) {
-                    is Ask.Reset -> "اتصفّر الرقم السري لـ «${action.account.name}»."
+                    is Ask.Reset -> "تم تصفير كلمة السر، يسجّل من الموقع مرة واحدة."
                     is Ask.Delete -> "اتحذف حساب «${action.account.name}» نهائياً من النظام."
                 }
+                error = ""
                 asking = null
                 pull()
             } catch (err: Exception) {
+                // The script's own Arabic refusal is what he needs to read.
                 error = err.message ?: "تعذر تنفيذ الطلب."
                 asking = null
             }
@@ -359,10 +360,10 @@ fun AdminScreen(store: Store, onBack: () -> Unit) {
     }
 
     asking?.let { action ->
-        AskPinDialog(
+        ConfirmAdminDialog(
             action = action,
             onDismiss = { asking = null },
-            onConfirm = { pin -> run(action, pin) }
+            onConfirm = { run(action) }
         )
     }
 }
@@ -384,36 +385,24 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AskPinDialog(action: Ask, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var pin by remember { mutableStateOf("") }
+private fun ConfirmAdminDialog(action: Ask, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val account = when (action) {
         is Ask.Reset -> action.account
         is Ask.Delete -> action.account
     }
     val message = when (action) {
-        is Ask.Reset -> "هتلغي الرقم السري لحساب «${account.name}» (${account.phone}). عند الدخول القادم سيتعيّن عليه تعيين رقم سري جديد. متأكد؟"
-        is Ask.Delete -> "هتحذف حساب «${account.name}» (${account.phone} · ${account.role}) نهائياً من النظام. متأكد؟"
+        is Ask.Reset ->
+            "هتلغي الرقم السري لحساب «${account.name}» (${account.phone}). عند الدخول القادم سيتعيّن عليه تعيين رقم سري جديد. متأكد؟"
+        is Ask.Delete ->
+            "هتحذف حساب «${account.name}» (${account.phone} · ${account.role}) نهائياً من النظام. متأكد؟"
     }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (action is Ask.Reset) "تصفير الرقم السري" else "حذف حساب") },
-        text = {
-            Column {
-                Text(message, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = { pin = it },
-                    label = { Text("رقمك السري (المشرف)") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
-                )
-            }
-        },
+        text = { Text(message, fontSize = 12.sp) },
         confirmButton = {
-            TextButton(onClick = { if (pin.isNotBlank()) onConfirm(pin) }) {
-                Text("تأكيد", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = onConfirm) {
+                Text(if (action is Ask.Reset) "تأكيد" else "امسح الحساب", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("إلغاء") } }
