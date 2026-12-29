@@ -11,15 +11,30 @@ val keyStorePath = System.getenv("KEYSTORE_PATH")
 val keyStoreFile = if (keyStorePath != null) file(keyStorePath) else null
 val useUploadKey = keyStoreFile != null && keyStoreFile.exists()
 
-// The published web build lives in the repo as one gzipped tar (web-bundle.tar.gz,
-// provenance in web-bundle.json) and is unpacked into the APK's assets at build time.
-// No network is needed to build this APK or to run it.
-val unpackWebBundle = tasks.register<Copy>("unpackWebBundle") {
-    val bundle = file("web-bundle.tar.gz")
-    doFirst {
-        require(bundle.exists()) { "webapp/web-bundle.tar.gz is missing: the wrapper has no web build to ship" }
+// The published web build lives in the repo, split into parts under webapp/bundle/
+// because GitHub's web upload refuses a single file this size. The parts are joined
+// back into one tar.gz and unpacked into the APK's assets at build time, so neither
+// the build nor the app needs a network.
+val bundleParts = fileTree("bundle") { include("web-bundle.tar.gz.part*") }.files.sortedBy { it.name }
+
+val joinedBundle = layout.buildDirectory.file("joined/web-bundle.tar.gz")
+
+val joinWebBundle = tasks.register("joinWebBundle") {
+    inputs.files(bundleParts)
+    outputs.file(joinedBundle)
+    doLast {
+        require(bundleParts.isNotEmpty()) { "webapp/bundle/web-bundle.tar.gz.part* is missing: the wrapper has no web build to ship" }
+        val out = joinedBundle.get().asFile
+        out.parentFile.mkdirs()
+        out.outputStream().use { sink ->
+            bundleParts.forEach { part -> part.inputStream().use { it.copyTo(sink) } }
+        }
     }
-    from(tarTree(resources.gzip(bundle)))
+}
+
+val unpackWebBundle = tasks.register<Copy>("unpackWebBundle") {
+    dependsOn(joinWebBundle)
+    from(tarTree(resources.gzip(joinedBundle.get().asFile)))
     into(layout.buildDirectory.dir("webassets/web"))
 }
 
