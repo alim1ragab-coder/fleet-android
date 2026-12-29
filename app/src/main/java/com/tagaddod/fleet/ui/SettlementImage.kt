@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -21,6 +22,40 @@ object SettlementImage {
 
     data class Line(val name: String, val amount: Double)
 
+    /**
+     * The web app's three settlement palettes, copied value for value from its theme table
+     * (cream / night / clean). The page gradient, the sheet it sits on and the summary rows
+     * all come from here, so a shared image looks the same as the one the web makes.
+     */
+    enum class Palette(
+        val pageTop: Int,
+        val pageMid: Int,
+        val pageBottom: Int,
+        val glow: Int,
+        val sheetTop: Int,
+        val sheetBottom: Int,
+        val sheetRadius: Float,
+        val summaryTop: Int,
+        val summaryBottom: Int,
+        val summaryRadius: Float
+    ) {
+        CREAM(
+            0xFFF4EDE4.toInt(), 0xFFEBE0D2.toInt(), 0xFFDED0BE.toInt(), 0x8CFFFFFF.toInt(),
+            0xFFFFFFFF.toInt(), 0xFFFBF6EF.toInt(), 28f,
+            0xFFFFFFFF.toInt(), 0xFFF3EDE5.toInt(), 12f
+        ),
+        NIGHT(
+            0xFF04191C.toInt(), 0xFF0A2429.toInt(), 0xFF03100F.toInt(), 0x5212A79A.toInt(),
+            0xFFFFFFFF.toInt(), 0xFFEFF4F3.toInt(), 28f,
+            0xFFFFFFFF.toInt(), 0xFFF1F6F5.toInt(), 12f
+        ),
+        CLEAN(
+            0xFFF8F8F6.toInt(), 0xFFF8F8F6.toInt(), 0xFFF4F4F1.toInt(), 0x00FFFFFF,
+            0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 24f,
+            0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 10f
+        )
+    }
+
     fun render(
         ctx: Context,
         dateIso: String,
@@ -28,7 +63,8 @@ object SettlementImage {
         receivedToday: Double,
         priorBalance: Double,
         lines: List<Line>,
-        gratuities: List<Line>
+        gratuities: List<Line>,
+        palette: Palette = Palette.CREAM
     ): Bitmap {
         val cairo = Typeface.create("sans-serif", Typeface.BOLD)
         val cairoBlack = Typeface.create("sans-serif-black", Typeface.BOLD)
@@ -41,20 +77,37 @@ object SettlementImage {
         val bmp = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        // dark green night backdrop with a soft sheen
+        // the page: the theme's three-stop gradient plus its glow, as the web draws it
         val backdrop = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, WIDTH.toFloat(), height.toFloat(), Color.parseColor("#0b1f18"), Color.parseColor("#071410"), Shader.TileMode.CLAMP)
+            shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                intArrayOf(palette.pageTop, palette.pageMid, palette.pageBottom),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), height.toFloat(), backdrop)
-        val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, WIDTH.toFloat(), 260f, Color.parseColor("#1FFFFFFF"), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                WIDTH / 2f, height * 0.12f, height * 0.85f,
+                intArrayOf(palette.glow, Color.TRANSPARENT),
+                floatArrayOf(0f, 1f),
+                Shader.TileMode.CLAMP
+            )
         }
-        canvas.drawRect(0f, 0f, WIDTH.toFloat(), 260f, sheen)
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), height.toFloat(), glow)
 
-        // white sheet with padding 18
+        // the sheet the form sits on, from the same palette
         val pad = 18f
         val sheet = RectF(pad, pad, WIDTH - pad, height - pad)
-        canvas.drawRoundRect(sheet, 28f, 28f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+        val sheetPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, pad, 0f, height - pad,
+                palette.sheetTop, palette.sheetBottom,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(sheet, palette.sheetRadius, palette.sheetRadius, sheetPaint)
 
         fun text(value: String, size: Float, color: Int, x: Float, y: Float, type: Typeface, align: Paint.Align) {
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -170,7 +223,14 @@ object SettlementImage {
         )
         summary.forEach { (label, value) ->
             val box = RectF(tableLeft, y, tableRight, y + 36f)
-            canvas.drawRoundRect(box, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F4F6F8") })
+            val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    0f, y, 0f, y + 36f,
+                    palette.summaryTop, palette.summaryBottom,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(box, palette.summaryRadius, palette.summaryRadius, boxPaint)
             text(label, 18f, Color.BLACK, tableRight - 12f, y + 24f, cairo, Paint.Align.RIGHT)
             text(fmt(value) + " جنيه", 18f, Color.parseColor("#0b3b2b"), tableLeft + 12f, y + 24f, mono, Paint.Align.LEFT)
             y += 42f
