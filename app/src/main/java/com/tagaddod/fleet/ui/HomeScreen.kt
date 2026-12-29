@@ -91,7 +91,9 @@ private val SERVICES = listOf(
 fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit, onOpenBascule: () -> Unit = {},
     onOpenTrip: () -> Unit = {},
     onOpenExtra: () -> Unit = {},
-    onOpenRepExit: () -> Unit = {}) {
+    onOpenRepExit: () -> Unit = {},
+    onOpenDispatch: () -> Unit = {},
+    onOpenLocations: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -166,7 +168,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                 subtitle = "تجهيز، حفظ ومنع تكرار خطوط سير السيارات والسائقين",
                 background = Color(0xFFE8F8EF),
                 border = Color(0xFF7BD8AF),
-                onClick = { soon = "تحرك السيارات" }
+                onClick = { onOpenDispatch() }
             )
             Spacer(Modifier.height(8.dp))
             WideTile(
@@ -203,6 +205,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                                 "البسكول والكارتات" -> onOpenBascule()
                                 "بدل السفر" -> onOpenTrip()
                                 "يوم عمل إضافي" -> onOpenExtra()
+                                "مواقع العملاء" -> onOpenLocations()
                                 else -> soon = service.title
                             }
                         }
