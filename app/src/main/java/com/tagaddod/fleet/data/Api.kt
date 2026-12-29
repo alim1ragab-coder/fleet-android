@@ -301,7 +301,14 @@ object Api {
             .put("date", date)
             .put("reason", reason)
             .put("repPhone", normalizePhone(repPhone))
-        if (!proofDataUrl.isNullOrBlank()) payload.put("proofDataUrl", proofDataUrl)
+        // The deployed script reads proofData / proofName / proofType (saveProofImage_),
+        // the same three keys the web app sends. Anything else is silently ignored and the
+        // extra day lands with no proof at all.
+        if (!proofDataUrl.isNullOrBlank()) {
+            payload.put("proofData", proofDataUrl)
+            payload.put("proofName", "extra-proof.jpg")
+            payload.put("proofType", "image/jpeg")
+        }
         val res = call("add_extra_day", payload, token, 40000)
         if (!res.optBoolean("ok", false)) {
             throw ApiException(res.optString("error", "تعذر تسجيل اليوم الإضافي."))
