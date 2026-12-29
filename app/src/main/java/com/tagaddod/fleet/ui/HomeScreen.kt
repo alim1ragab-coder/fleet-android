@@ -88,7 +88,8 @@ private val SERVICES = listOf(
 )
 
 @Composable
-fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit, onOpenBascule: () -> Unit = {}) {
+fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit, onOpenClosing: () -> Unit, onOpenBascule: () -> Unit = {},
+    onOpenTrip: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -190,6 +191,7 @@ fun HomeScreen(store: Store, onSignedOut: () -> Unit, onOpenAnalysis: () -> Unit
                                 "تحليل العينات" -> onOpenAnalysis()
                                 "تقفيل اليوم" -> onOpenClosing()
                                 "البسكول والكارتات" -> onOpenBascule()
+                                "بدل السفر" -> onOpenTrip()
                                 else -> soon = service.title
                             }
                         }

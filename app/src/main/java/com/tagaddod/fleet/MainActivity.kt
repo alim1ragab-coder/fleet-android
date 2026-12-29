@@ -18,6 +18,7 @@ import com.tagaddod.fleet.data.Store
 import com.tagaddod.fleet.ui.FleetTheme
 import com.tagaddod.fleet.ui.AnalysisScreen
 import com.tagaddod.fleet.ui.BasculeScreen
+import com.tagaddod.fleet.ui.NewTripScreen
 import com.tagaddod.fleet.ui.DailyClosingScreen
 import com.tagaddod.fleet.ui.HomeScreen
 import com.tagaddod.fleet.ui.LoginScreen
@@ -49,7 +50,9 @@ class MainActivity : ComponentActivity() {
                     if (wanted.isNotEmpty()) askPermissions.launch(wanted.toTypedArray())
                 }
 
-                if (signedIn && screen == "bascule") {
+                if (signedIn && screen == "trip") {
+                    NewTripScreen(store = store, onBack = { screen = "home" })
+                } else if (signedIn && screen == "bascule") {
                     BasculeScreen(store = store, onBack = { screen = "home" })
                 } else if (signedIn && screen == "closing") {
                     DailyClosingScreen(store = store, onBack = { screen = "home" })
@@ -61,7 +64,8 @@ class MainActivity : ComponentActivity() {
                         onSignedOut = { signedIn = false },
                         onOpenAnalysis = { screen = "analysis" },
                         onOpenClosing = { screen = "closing" },
-                        onOpenBascule = { screen = "bascule" }
+                        onOpenBascule = { screen = "bascule" },
+                        onOpenTrip = { screen = "trip" }
                     )
                 } else {
                     LoginScreen(onSignedIn = { signedIn = true })

@@ -144,7 +144,7 @@ object Api {
         call("log_open", payload, token)
     }
 
-    private fun call(action: String, payload: JSONObject, token: String?, timeoutMs: Int = 22000): JSONObject {
+    internal fun call(action: String, payload: JSONObject, token: String?, timeoutMs: Int = 22000): JSONObject {
         val requestId = "req_" + System.currentTimeMillis() + "_" + (1000..9999).random()
         val body = JSONObject()
             .put("requestId", requestId)
@@ -202,4 +202,84 @@ object Api {
             conn.disconnect()
         }
     }
+    // ---- trips (بدل السفر) ----
+
+    data class TripLookups(
+        val reps: List<Pair<String, String>>,
+        val clients: List<String>,
+        val places: List<String>,
+        val allowance: Double
+    )
+
+    /** One pull for the form: reps for the admin picker, client and place suggestions, allowance. */
+    fun tripLookups(token: String): TripLookups {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر تحميل البيانات."))
+        val data = res.optJSONObject("data") ?: JSONObject()
+        val reps = mutableListOf<Pair<String, String>>()
+        data.optJSONArray("accounts")?.let { a ->
+            for (i in 0 until a.length()) {
+                val row = a.optJSONObject(i) ?: continue
+                if (row.optString("role") != "admin") {
+                    reps.add(row.optString("name", "") to normalizePhone(row.optString("phone", "")))
+                }
+            }
+        }
+        val clients = mutableListOf<String>()
+        data.optJSONArray("clientLocations")?.let { a ->
+            for (i in 0 until a.length()) {
+                val name = a.optJSONObject(i)?.optString("clientName", "") ?: ""
+                if (name.isNotBlank()) clients.add(name)
+            }
+        }
+        data.optJSONArray("savedClients")?.let { a ->
+            for (i in 0 until a.length()) {
+                val name = a.optString(i, "")
+                if (name.isNotBlank() && clients.none { it == name }) clients.add(name)
+            }
+        }
+        val places = mutableListOf<String>()
+        data.optJSONArray("clientLocations")?.let { a ->
+            for (i in 0 until a.length()) {
+                val place = a.optJSONObject(i)?.optString("place", "") ?: ""
+                if (place.isNotBlank() && places.none { it == place }) places.add(place)
+            }
+        }
+        data.optJSONArray("savedPlaces")?.let { a ->
+            for (i in 0 until a.length()) {
+                val place = a.optString(i, "")
+                if (place.isNotBlank() && places.none { it == place }) places.add(place)
+            }
+        }
+        val allowance = data.optJSONObject("settings")?.optDouble("defaultAllowance", 0.0) ?: 0.0
+        return TripLookups(reps, clients.distinct(), places.distinct(), allowance)
+    }
+
+    /** One trip per rep per day, checked before the write. */
+    fun tripExists(token: String, repPhone: String, date: String): Boolean {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) return false
+        val trips = res.optJSONObject("data")?.optJSONArray("trips") ?: return false
+        val phone = normalizePhone(repPhone)
+        for (i in 0 until trips.length()) {
+            val row = trips.optJSONObject(i) ?: continue
+            if (row.optString("date") == date && normalizePhone(row.optString("ownerPhone", row.optString("repPhone", ""))) == phone) {
+                return true
+            }
+        }
+        return false
+    }
+
+    fun addTrip(token: String, date: String, place: String, client: String, repPhone: String) {
+        val payload = JSONObject()
+            .put("date", date)
+            .put("place", place)
+            .put("client", client)
+            .put("repPhone", normalizePhone(repPhone))
+        val res = call("add_trip", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) {
+            throw ApiException(res.optString("error", "تعذر تسجيل الرحلة."))
+        }
+    }
+
 }
