@@ -122,18 +122,26 @@ object ExitTable {
     ): List<ExitRow> {
         // The day is the closing's own date, so a movement belongs to the day تقفيل اليوم recorded.
         val dayClosings = closings.filter { it.date == day }
+
+        // «مطاعم» never appears here: any movement whose destination mentions it is dropped whole,
+        // after Arabic normalisation, so a different spelling of the word still matches.
+        val restaurantDispatches = dispatches.filter { isRestaurant(it.routeTo) }
+        val usableDispatches = dispatches.filterNot { isRestaurant(it.routeTo) }
+        val restaurantReps = restaurantDispatches.map { normalizeArabic(it.repName) }.toSet()
         val rows = mutableListOf<ExitRow>()
         val matchedDispatches = mutableSetOf<String>()
         val usedMovements = mutableSetOf<String>()
 
         dayClosings.forEachIndexed { index, closing ->
-            val dispatch = dispatches.firstOrNull {
+            val dispatch = usableDispatches.firstOrNull {
                 sameRep(it.repName, closing.repName) && vehicleMatches(it.plate, closing.vehicle)
             }
+            // A closing that only ever matched a مطاعم movement is that movement: it is not shown.
+            if (dispatch == null && normalizeArabic(closing.repName) in restaurantReps) return@forEachIndexed
             dispatch?.let { matchedDispatches.add(it.id) }
             val movement = movements.firstOrNull {
-                it.day == day && it.returnTime.isNotBlank() && sameRep(it.repName, closing.repName) &&
-                    vehicleMatches(it.vehicles.joinToString(" "), closing.vehicle)
+                it.day == day && it.returnTime.isNotBlank() && !isRestaurant(it.rawText) && !isRestaurant(it.client) &&
+                    sameRep(it.repName, closing.repName) && vehicleMatches(it.vehicles.joinToString(" "), closing.vehicle)
             }
             movement?.let { usedMovements.add(it.id) }
 
@@ -158,12 +166,12 @@ object ExitTable {
         }
 
         // A dispatch with no closing that day still belongs in the table: the vehicle did move.
-        dispatches.filter { it.id !in matchedDispatches }.forEach { dispatch ->
+        usableDispatches.filter { it.id !in matchedDispatches }.forEach { dispatch ->
             val key = "$day|dp|${dispatch.id}|${dispatch.plate}"
             val note = notes[key] ?: ExitNote()
             val movement = movements.firstOrNull {
-                it.day == day && it.returnTime.isNotBlank() && sameRep(it.repName, dispatch.repName) &&
-                    vehicleMatches(it.vehicles.joinToString(" "), dispatch.plate)
+                it.day == day && it.returnTime.isNotBlank() && !isRestaurant(it.rawText) && !isRestaurant(it.client) &&
+                    sameRep(it.repName, dispatch.repName) && vehicleMatches(it.vehicles.joinToString(" "), dispatch.plate)
             }
             movement?.let { usedMovements.add(it.id) }
             rows.add(
@@ -184,7 +192,9 @@ object ExitTable {
         }
 
         // A line he entered himself, from dictation or from scratch, for this day.
-        movements.filter { it.day == day && it.id !in usedMovements }.forEach { movement ->
+        movements.filter {
+            it.day == day && it.id !in usedMovements && !isRestaurant(it.rawText) && !isRestaurant(it.client)
+        }.forEach { movement ->
             val key = "$day|mv|${movement.id}"
             val note = notes[key] ?: ExitNote()
             rows.add(
@@ -205,6 +215,12 @@ object ExitTable {
         }
 
         return rows
+    }
+
+    /** A destination that mentions مطاعم, whatever the spelling, never enters this table. */
+    fun isRestaurant(destination: String): Boolean {
+        if (destination.isBlank()) return false
+        return normalizeArabic(destination).contains(normalizeArabic("مطاعم"))
     }
 
     private fun vehicleMatches(a: String, b: String): Boolean {
