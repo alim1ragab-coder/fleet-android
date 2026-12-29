@@ -49,6 +49,13 @@ class StatusWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             views.setOnClickPendingIntent(R.id.widget_root, open)
+            val dictate = PendingIntent.getActivity(
+                context,
+                1,
+                Intent(context, com.tagaddod.fleet.VoiceCaptureActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widget_mic, dictate)
             manager.updateAppWidget(widgetId, views)
         }
 
