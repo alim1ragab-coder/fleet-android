@@ -316,4 +316,81 @@ object Api {
         }
     }
 
+    // ---- client locations ----
+
+    data class PlaceRow(
+        val id: String,
+        val clientName: String,
+        val place: String,
+        val mapsUrl: String,
+        val notes: String,
+        val lat: Double?,
+        val lng: Double?
+    )
+
+    fun places(token: String): List<PlaceRow> {
+        val res = call("get_state", JSONObject(), token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر تحميل المواقع."))
+        val out = mutableListOf<PlaceRow>()
+        val rows = res.optJSONObject("data")?.optJSONArray("clientLocations") ?: return out
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            out.add(
+                PlaceRow(
+                    id = row.optString("id"),
+                    clientName = row.optString("clientName"),
+                    place = row.optString("place"),
+                    mapsUrl = row.optString("mapsUrl"),
+                    notes = row.optString("notes"),
+                    lat = if (row.has("lat") && !row.isNull("lat")) row.optDouble("lat") else null,
+                    lng = if (row.has("lng") && !row.isNull("lng")) row.optDouble("lng") else null
+                )
+            )
+        }
+        return out
+    }
+
+    fun addLocation(
+        token: String,
+        clientName: String,
+        place: String,
+        mapsUrl: String,
+        lat: Double?,
+        lng: Double?,
+        notes: String,
+        createdByPhone: String,
+        createdByName: String
+    ) {
+        val payload = JSONObject()
+            .put("clientName", clientName)
+            .put("place", place)
+            .put("mapsUrl", mapsUrl)
+            .put("notes", notes)
+            .put("createdByPhone", normalizePhone(createdByPhone))
+            .put("createdByName", createdByName)
+        if (lat != null && lng != null) payload.put("lat", lat).put("lng", lng)
+        val res = call("add_location", payload, token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر حفظ الموقع."))
+    }
+
+    fun deleteLocation(token: String, id: String) {
+        val res = call("delete_location", JSONObject().put("id", id), token, 30000)
+        if (!res.optBoolean("ok", false)) throw ApiException(res.optString("error", "تعذر حذف الموقع."))
+    }
+
+    fun addDispatch(token: String, record: DispatchRecord) {
+        val payload = JSONObject()
+            .put("vehicleType", record.vehicleType)
+            .put("vehicleNumber", record.plate)
+            .put("routeFrom", record.routeFrom)
+            .put("routeTo", record.routeTo)
+            .put("driverName", record.driverName)
+            .put("driverPhone", normalizePhone(record.driverPhone))
+            .put("hasRep", record.repName.isNotBlank())
+            .put("repName", record.repName)
+            .put("repPhone", normalizePhone(record.repPhone))
+            .put("message", record.message)
+        runCatching { call("add_dispatch", payload, token, 30000) }
+    }
+
 }
