@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">مشغلي الحركة</string>
+    <string name="app_name">مشغلي الحركه-TAGADDOD</string>
     <string name="channel_tracking">التتبع</string>
     <string name="channel_reminder">تذكير التسجيل</string>
     <string name="channel_reminder_desc">إشعار يومي لو لسه مسجلتش</string>
